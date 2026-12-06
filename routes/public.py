@@ -935,17 +935,16 @@ def rss_feed(lang):
 @app.route('/set-language/<lang>')
 def set_language(lang):
     """Set language preference cookie."""
-    if lang not in LANGUAGES:
-        lang = DEFAULT_LANGUAGE
-    
-    # Check if language is enabled
+    selected_lang = DEFAULT_LANGUAGE
+
+    # Check if language is valid and enabled
     enabled_languages = get_enabled_languages()
-    if lang not in enabled_languages:
-        lang = DEFAULT_LANGUAGE
+    if lang in LANGUAGES and lang in enabled_languages:
+        selected_lang = lang
     
     # Redirect directly to the language path
-    response = make_response(redirect(f'/{lang}'))
-    response.set_cookie('preferred_language', lang, max_age=365*24*60*60)  # 1 year
+    response = make_response(redirect(f'/{selected_lang}'))
+    response.set_cookie('preferred_language', selected_lang, max_age=365*24*60*60)  # 1 year
     return response
 
 
