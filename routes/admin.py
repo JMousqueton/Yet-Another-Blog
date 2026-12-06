@@ -1429,6 +1429,10 @@ def api_import_database():
         if 'file' not in request.files:
             return jsonify({'success': False, 'message': 'No file provided'}), 400
         
+        def _quote_sqlite_identifier(name):
+            """Safely quote a SQLite identifier (table/column name)."""
+            return '"' + str(name).replace('"', '""') + '"'
+
         file = request.files['file']
         if file.filename == '':
             return jsonify({'success': False, 'message': 'No file selected'}), 400
@@ -1441,7 +1445,7 @@ def api_import_database():
         except json.JSONDecodeError:
             return jsonify({'success': False, 'message': 'Invalid JSON file'}), 400
         
-        db = get_db()
+                db.execute(f"DELETE FROM {_quote_sqlite_identifier(table_name)}")
 
         # Build whitelist of valid table names from actual DB schema
         valid_tables_rows = db.execute(
@@ -1456,7 +1460,9 @@ def api_import_database():
             # Deleting posts fires FTS triggers; make sure the index is consistent first.
             rebuild_fts(db)
             for table_name in valid_tables:
-                db.execute(f"DELETE FROM {table_name}")
+                for col in db.execute(
+                    f"PRAGMA table_info({_quote_sqlite_identifier(table_name)})"
+                ).fetchall()
 
         # Import each table
         imported_count = 0
@@ -1470,16 +1476,17 @@ def api_import_database():
                 return jsonify({'success': False, 'message': f'Unknown table: {table_name}'}), 400
 
             # Build whitelist of valid columns for this table
-            valid_columns = {
+                col_list = ','.join(_quote_sqlite_identifier(c) for c in columns)
+                quoted_table_name = _quote_sqlite_identifier(table_name)
                 col['name']
                 for col in db.execute(f"PRAGMA table_info({table_name})").fetchall()
             }
-
+                        f"INSERT INTO {quoted_table_name} ({col_list}) VALUES ({placeholders})",
             rows = table_data.get('rows', [])
 
                 quoted_columns = [_quote_sqlite_identifier(c) for c in columns]
                 col_list = ','.join(quoted_columns)
-                columns = list(row.keys())
+                        f"INSERT OR REPLACE INTO {quoted_table_name} ({col_list}) VALUES ({placeholders})",
                 # Validate every column name against the actual table schema
                 invalid_cols = [c for c in columns if c not in valid_columns]
                         f"INSERT INTO {safe_table_name} ({col_list}) VALUES ({placeholders})",
