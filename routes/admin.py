@@ -1016,19 +1016,29 @@ def admin_media():
 def admin_delete_media(filename):
     """Delete a media file."""
     try:
-        # Security: ensure filename doesn't contain path traversal
-        filename = os.path.basename(filename)
-        filepath = os.path.join('static', 'uploads', filename)
-        
-        # Verify file exists and is in uploads directory
-        if os.path.exists(filepath) and os.path.dirname(os.path.abspath(filepath)) == os.path.abspath(os.path.join('static', 'uploads')):
+        uploads_root = os.path.realpath(os.path.join('static', 'uploads'))
+        safe_name = secure_filename(filename or '')
+
+        # Reject invalid or empty filenames after sanitization
+        if not safe_name:
+            flash('Invalid filename', 'error')
+            return redirect(url_for('admin_media'))
+
+        filepath = os.path.realpath(os.path.join(uploads_root, safe_name))
+
+        # Ensure the resolved path is strictly within uploads_root
+        if os.path.commonpath([uploads_root, filepath]) != uploads_root:
+            flash('Invalid file path', 'error')
+            return redirect(url_for('admin_media'))
+
+        if os.path.exists(filepath):
             os.remove(filepath)
             flash('Image deleted successfully!', 'success')
         else:
             flash('File not found', 'error')
     except Exception as e:
         flash(f'Error deleting image: {str(e)}', 'error')
-    
+
     return redirect(url_for('admin_media'))
 
 
