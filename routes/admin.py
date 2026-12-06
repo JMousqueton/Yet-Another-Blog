@@ -1388,9 +1388,10 @@ def api_purge_old_views():
             'message': f'Purged {deleted_count} entries older than 30 days'
         })
     except Exception as e:
+        app.logger.exception("Failed to purge old post views")
         return jsonify({
             'success': False,
-            'error': str(e)
+            'error': 'An internal error occurred while purging old views.'
         }), 500
 
 
