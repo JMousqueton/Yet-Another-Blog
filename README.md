@@ -146,8 +146,12 @@ cp .env.example .env
 
 ```
 blog/
-├── app.py                  # Main Flask application
+├── app.py                  # Entry point (wires core + routes, starts the scheduler)
+├── core.py                # Flask app, config, helpers, hooks, scheduler jobs
+├── routes/                # Route modules (public, auth, admin)
+├── database.py            # SQLite connection (WAL) + versioned migrations
 ├── init_db.py             # Database initialization
+├── tests/                 # pytest suite (run in CI)
 ├── db_utils.py            # Database utilities
 ├── requirements.txt       # Python dependencies
 ├── start.sh              # Startup script
@@ -190,6 +194,14 @@ python scripts/import_db.py backup.json --database blog.db
 # Force wipe and restore
 python scripts/import_db.py backup.json --database blog.db -F
 ```
+
+Backups skip the search index (`posts_fts*`) and `schema_version`; both are rebuilt
+on import, and the importer applies pending schema migrations first. Backups taken
+from the admin panel (Settings) use the same format.
+
+### Schema Changes
+Add a new entry at the end of `MIGRATIONS` in `database.py`. It runs once on the next
+startup (and in `init_db.py`) and is recorded in the `schema_version` table.
 
 ### Add Sample Data
 ```bash
@@ -333,6 +345,16 @@ SMTP_LOGIN=your-email@example.com
 SMTP_PASSWORD=your-password-here
 SMTP_FROM=no-reply@example.com
 ```
+
+## 🧪 Development
+
+```bash
+pip install -r requirements-dev.txt
+pytest          # test suite
+ruff check .    # lint
+```
+
+CI runs both on every push and pull request.
 
 ## 🤝 Contributing
 
