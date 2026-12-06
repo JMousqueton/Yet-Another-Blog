@@ -39,10 +39,25 @@ def pytest_sessionfinish(session, exitstatus):
         blog.scheduler.shutdown(wait=False)
 
 
+def _snapshot_settings():
+    conn = sqlite3.connect(os.environ["DATABASE_PATH"])
+    try:
+        return conn.execute("SELECT * FROM settings").fetchall()
+    finally:
+        conn.close()
+
+
+_SETTINGS_BASELINE = _snapshot_settings()
+
+
 @pytest.fixture(autouse=True)
 def clean_db():
-    """Empty content tables and seed one admin before every test."""
+    """Empty content tables, restore settings and seed one admin before every test."""
     conn = sqlite3.connect(os.environ["DATABASE_PATH"])
+    conn.execute("DELETE FROM settings")
+    if _SETTINGS_BASELINE:
+        marks = ",".join("?" * len(_SETTINGS_BASELINE[0]))
+        conn.executemany(f"INSERT INTO settings VALUES ({marks})", _SETTINGS_BASELINE)
     for table in ("comments", "posts", "pages", "contact_messages", "post_views", "authors"):
         try:
             conn.execute(f"DELETE FROM {table}")
