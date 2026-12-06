@@ -1232,6 +1232,7 @@ def admin_delete_author(author_id):
         return redirect(url_for('admin_authors'))
     
     try:
+        db.execute('DELETE FROM passkeys WHERE author_id = ?', (author_id,))
         db.execute('DELETE FROM authors WHERE id = ?', (author_id,))
         db.commit()
         flash(f'Author "{author["name"]}" deleted successfully!', 'success')

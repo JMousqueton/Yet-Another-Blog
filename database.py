@@ -49,10 +49,28 @@ def _m002_authors_login_lockout(conn):
         conn.execute("ALTER TABLE authors ADD COLUMN locked_until INTEGER DEFAULT 0")
 
 
+def _m003_passkeys(conn):
+    # WebAuthn credentials. Binary values are stored base64url-encoded so the
+    # JSON backup/export format keeps working.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS passkeys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            author_id INTEGER NOT NULL,
+            credential_id TEXT NOT NULL UNIQUE,
+            public_key TEXT NOT NULL,
+            sign_count INTEGER NOT NULL DEFAULT 0,
+            name TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            last_used_at DATETIME
+        )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_passkeys_author ON passkeys(author_id)")
+
+
 # (version, description, callable(conn)). Append only.
 MIGRATIONS = [
     (1, "post_views.time_spent", _m001_post_views_time_spent),
     (2, "authors.failed_logins / locked_until", _m002_authors_login_lockout),
+    (3, "passkeys (WebAuthn credentials)", _m003_passkeys),
 ]
 
 
