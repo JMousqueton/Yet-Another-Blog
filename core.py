@@ -58,16 +58,17 @@ def _verify_totp_no_replay(db, user, code):
 
 
 def _safe_redirect(target, fallback):
-    """Redirect to target only if it stays on this host; otherwise use fallback.
+    """Redirect to target only if it is a safe relative URL; otherwise use fallback.
 
     Prevents open-redirect / phishing chains via attacker-controlled Referer or
-    `next` parameters. Treats relative URLs (no netloc) as same-origin.
+    `next` parameters by allowing only local relative paths.
     """
     if target:
         try:
-            parsed = urlparse(target)
-            if not parsed.netloc or parsed.netloc == request.host:
-                return redirect(target)
+            normalized_target = target.replace('\\', '')
+            parsed = urlparse(normalized_target)
+            if not parsed.netloc and not parsed.scheme and normalized_target.startswith('/'):
+                return redirect(normalized_target)
         except Exception:
             pass
     return redirect(fallback)
