@@ -1362,9 +1362,9 @@ def api_export_database():
         
         return response
         
-    except Exception as e:
-        print(f"Export error: {str(e)}")
-        return jsonify({'success': False, 'message': str(e)}), 500
+    except Exception:
+        app.logger.exception("Export error")
+        return jsonify({'success': False, 'message': 'An internal error occurred while exporting the database.'}), 500
 
 
 @app.route('/admin/api/purge-old-views', methods=['POST'])
