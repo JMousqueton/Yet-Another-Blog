@@ -1670,7 +1670,7 @@ def api_autosave():
         print(f"Auto-save error: {str(e)}")
         import traceback
         traceback.print_exc()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'An internal error occurred while auto-saving.'}), 500
 
 
 @app.route('/admin/about')
