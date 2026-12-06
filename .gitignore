@@ -18,3 +18,7 @@ static/logo.png
 static/uploads/*.webp
 static/uploads/og/
 ./claude/
+# SQLite WAL sidecar files and production backups (contain user data/password hashes)
+*.db-wal
+*.db-shm
+blog_backup_*.json

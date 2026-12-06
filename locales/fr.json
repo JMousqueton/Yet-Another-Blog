@@ -95,6 +95,8 @@
     "replying_to": "Réponse à",
     "error_required": "Le nom et le commentaire sont obligatoires.",
     "error_generic": "Impossible d'envoyer votre commentaire pour le moment.",
+    "error_spam": "Votre commentaire semble automatisé. Patientez quelques secondes et réessayez.",
+    "error_links": "Trop de liens dans votre commentaire.",
     "error_captcha": "Le captcha est incorrect. Merci de réessayer.",
     "submitted": "Merci ! Votre commentaire est en attente de validation.",
     "emoji_toggle": "Ajouter un émoji",

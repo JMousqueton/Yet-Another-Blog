@@ -246,6 +246,11 @@
                             <form method="POST" action="{{ url_for('submit_comment', lang=lang, slug=post.slug) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="parent_id" id="commentParentId" value="">
+                                {# Honeypot: hidden from humans, bots fill it in #}
+                                <div style="position:absolute;left:-9999px;" aria-hidden="true">
+                                    <label for="website">Leave this field empty</label>
+                                    <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+                                </div>
 
                                 <div class="mb-3">
                                         <label class="form-label fw-semibold" for="author_name">

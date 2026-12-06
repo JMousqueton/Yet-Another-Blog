@@ -1,3 +1,5 @@
+# Runtime dependencies, pinned to the versions the test suite runs against.
+# Dependabot (.github/dependabot.yml) proposes upgrades; CI validates them.
 Flask==3.0.0
 Flask-Babel==4.0.0
 Flask-WTF==1.2.1
@@ -6,11 +8,11 @@ feedgen==1.0.0
 python-dateutil==2.8.2
 APScheduler==3.10.4
 python-dotenv==1.0.0
-Pillow>=10.0.0
-Werkzeug>=3.0.0
-markdown>=3.5.0
-nh3>=0.2.0
-
-pyotp>=2.9.0
-qrcode>=7.4.2
-pypdf>=4.0.0
+pytz==2026.6
+Pillow==13.0.0
+Werkzeug==3.1.9
+Markdown==3.11.4
+nh3==0.3.8
+PyOTP==2.12.4
+qrcode==8.2
+pypdf==7.3.0
