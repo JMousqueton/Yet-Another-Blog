@@ -1486,7 +1486,7 @@ def api_import_database():
         print(f"Import error: {str(e)}")
         import traceback
         traceback.print_exc()
-        return jsonify({'success': False, 'message': str(e)}), 500
+        return jsonify({'success': False, 'message': 'An internal error occurred while importing the database.'}), 500
 
 
 @app.route('/admin/statistics')
