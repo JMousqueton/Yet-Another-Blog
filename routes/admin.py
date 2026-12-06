@@ -33,6 +33,11 @@ from core import (
 )
 
 
+def _quote_sqlite_identifier(name):
+    """Safely quote a SQLite identifier (table/column name)."""
+    return '"' + str(name).replace('"', '""') + '"'
+
+
 # Bulk approve/delete for comments
 @app.route('/admin/comments/bulk-action', methods=['POST'])
 @login_required
@@ -1441,7 +1446,8 @@ def api_import_database():
         # Build whitelist of valid table names from actual DB schema
         valid_tables_rows = db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-        ).fetchall()
+                safe_table_name = _quote_sqlite_identifier(table_name)
+                db.execute(f"DELETE FROM {safe_table_name}")
         skip = derived_tables(db)
         valid_tables = {row['name'] for row in valid_tables_rows} - skip
 
@@ -1454,9 +1460,10 @@ def api_import_database():
 
         # Import each table
         imported_count = 0
+            safe_table_name = _quote_sqlite_identifier(table_name)
         for table_name, table_data in import_data.get('tables', {}).items():
             # Older backups contain FTS internals; restoring those corrupts search. Rebuilt below.
-            if table_name in skip:
+                for col in db.execute(f"PRAGMA table_info({safe_table_name})").fetchall()
                 continue
             # Validate table name against actual schema
             if table_name not in valid_tables:
@@ -1470,16 +1477,17 @@ def api_import_database():
 
             rows = table_data.get('rows', [])
 
-            for row in rows:
+                quoted_columns = [_quote_sqlite_identifier(c) for c in columns]
+                col_list = ','.join(quoted_columns)
                 columns = list(row.keys())
                 # Validate every column name against the actual table schema
                 invalid_cols = [c for c in columns if c not in valid_columns]
-                if invalid_cols:
+                        f"INSERT INTO {safe_table_name} ({col_list}) VALUES ({placeholders})",
                     return jsonify({'success': False, 'message': f'Unknown columns in {table_name}: {invalid_cols}'}), 400
 
                 values = list(row.values())
                 placeholders = ','.join(['?' for _ in columns])
-                col_list = ','.join(columns)
+                        f"INSERT OR REPLACE INTO {safe_table_name} ({col_list}) VALUES ({placeholders})",
 
                 if erase:
                     db.execute(
