@@ -2,6 +2,7 @@ import sqlite3
 import os
 from datetime import datetime
 from werkzeug.security import generate_password_hash
+from database import run_migrations
 
 def init_database():
     """Initialize the SQLite database with the posts table."""
@@ -290,6 +291,7 @@ def init_database():
     
     conn.commit()
     conn.close()
+    run_migrations(db_path)
     print("Database initialized successfully with sample posts!")
 
 if __name__ == '__main__':

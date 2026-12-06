@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, make_response, redirect, url_for, g, Response, session, flash, abort, jsonify
 from markupsafe import escape as html_escape
 import sqlite3
+from database import connect as connect_db, derived_tables, rebuild_fts, run_migrations
 from datetime import datetime, timezone
 from feedgen.feed import FeedGenerator
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -840,7 +841,7 @@ def get_dashboard_summary(lang=None):
 def migrate_database():
     """Add missing columns to existing database."""
     try:
-        conn = sqlite3.connect(DATABASE_PATH)
+        conn = connect_db(DATABASE_PATH)
         cursor = conn.cursor()
         
         # Check if profile_image column exists in authors table
@@ -1133,8 +1134,7 @@ def build_comment_tree(rows):
 def get_db():
     """Get database connection."""
     if 'db' not in g:
-        g.db = sqlite3.connect(DATABASE_PATH)
-        g.db.row_factory = sqlite3.Row
+        g.db = connect_db(DATABASE_PATH, sqlite3.Row)
     return g.db
 
 def login_required(f):
@@ -1201,8 +1201,7 @@ def send_email(to_email, subject, body):
 def update_scheduled_posts():
     """Update scheduled posts to published if their publish date has passed."""
     try:
-        conn = sqlite3.connect(DATABASE_PATH)
-        conn.row_factory = sqlite3.Row
+        conn = connect_db(DATABASE_PATH, sqlite3.Row)
         cursor = conn.cursor()
         
         now = datetime.now(timezone.utc).isoformat()
@@ -1274,8 +1273,7 @@ def update_scheduled_posts():
             print(f"⏰ No scheduled posts to publish at {now}")
 
         # Print future scheduled posts (not yet ready to publish)
-        conn = sqlite3.connect(DATABASE_PATH)
-        conn.row_factory = sqlite3.Row
+        conn = connect_db(DATABASE_PATH, sqlite3.Row)
         cursor = conn.cursor()
         cursor.execute('''
             SELECT title, author, publish_date FROM posts
@@ -1303,7 +1301,7 @@ def update_scheduled_posts():
 def purge_old_views():
     """Background task to delete post_views older than 30 days."""
     try:
-        conn = sqlite3.connect(DATABASE_PATH)
+        conn = connect_db(DATABASE_PATH)
         cursor = conn.cursor()
         
         cursor.execute('''
@@ -1326,6 +1324,7 @@ _FTS5_AVAILABLE = False
 with app.app_context():
     try:
         migrate_database()
+        run_migrations(DATABASE_PATH)
         # Add featured column if it doesn't exist
         db = get_db()
         try:
@@ -4004,9 +4003,14 @@ def api_export_database():
             'tables': {}
         }
         
+        # Derived tables (FTS index, schema_version) are rebuilt on import, never backed up
+        skip = derived_tables(db)
+
         # Export each table
         for table_row in tables:
             table_name = table_row['name']
+            if table_name in skip:
+                continue
             
             # Get column names
             columns_info = db.execute(f"PRAGMA table_info({table_name})").fetchall()
@@ -4090,16 +4094,22 @@ def api_import_database():
         valid_tables_rows = db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         ).fetchall()
-        valid_tables = {row['name'] for row in valid_tables_rows}
+        skip = derived_tables(db)
+        valid_tables = {row['name'] for row in valid_tables_rows} - skip
 
         # If erase option is checked, delete all data from tables
         if erase:
+            # Deleting posts fires FTS triggers; make sure the index is consistent first.
+            rebuild_fts(db)
             for table_name in valid_tables:
                 db.execute(f"DELETE FROM {table_name}")
 
         # Import each table
         imported_count = 0
         for table_name, table_data in import_data.get('tables', {}).items():
+            # Older backups contain FTS internals; restoring those corrupts search. Rebuilt below.
+            if table_name in skip:
+                continue
             # Validate table name against actual schema
             if table_name not in valid_tables:
                 return jsonify({'success': False, 'message': f'Unknown table: {table_name}'}), 400
@@ -4134,7 +4144,8 @@ def api_import_database():
                         values
                     )
                 imported_count += 1
-        
+
+        rebuild_fts(db)
         db.commit()
         
         message = f'Successfully imported {imported_count} records'

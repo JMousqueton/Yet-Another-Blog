@@ -13,6 +13,10 @@ import argparse
 import sys
 from pathlib import Path
 from datetime import datetime
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from database import connect, derived_tables  # noqa: E402
 
 
 def get_table_names(cursor):
@@ -42,12 +46,13 @@ def export_database(db_path, output_file):
     """Export entire database to JSON."""
     try:
         # Connect to database
-        conn = sqlite3.connect(db_path)
+        conn = connect(db_path)
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
-        # Get all tables
-        tables = get_table_names(cursor)
+        # Get all tables, minus derived ones (FTS index, schema_version): they are rebuilt on import
+        skip = derived_tables(conn)
+        tables = [t for t in get_table_names(cursor) if t not in skip]
         
         if not tables:
             print("⚠️  No tables found in database", file=sys.stderr)
