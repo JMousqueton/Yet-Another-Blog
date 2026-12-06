@@ -611,43 +611,8 @@ def submit_reaction(lang, slug):
 
 @app.route('/<lang>/post/<slug>/amp')
 def post_detail_amp(lang, slug):
-    """AMP version of individual post page."""
-    if lang not in LANGUAGES:
-        return redirect(url_for('index', lang=DEFAULT_LANGUAGE))
-    
-    # Check if language is enabled
-    enabled_languages = get_enabled_languages()
-    if lang not in enabled_languages:
-        abort(404)
-    
-    g.language = lang
-    blog_title = get_setting(f'blog_title_{lang}', get_setting('blog_title', 'My Blog'))
-    db = get_db()
-    
-    # Get post
-    now = datetime.now().isoformat()
-    post = db.execute('''
-        SELECT * FROM posts 
-        WHERE language = ? AND slug = ? AND status = 'published' AND publish_date <= ?
-    ''', (lang, slug, now)).fetchone()
-    
-    if not post:
-        abort(404)
-
-    # Calculate reading time
-    post = dict(post)
-    post['reading_time'] = calculate_reading_time(post['content'])
-    
-    # Get author information if available
-    author_info = None
-    if post.get('author'):
-        author_info = db.execute('SELECT * FROM authors WHERE name = ?', (post['author'],)).fetchone()
-    
-    return render_template('post_amp.html', 
-                         post=post, 
-                         author=author_info,
-                         lang=lang,
-                         blog_title=blog_title)
+    """AMP was removed; keep old /amp URLs (indexed links, AMP caches) working."""
+    return redirect(url_for('post_detail', lang=lang, slug=slug), code=301)
 
 
 @app.route('/<lang>/page/<slug>')
@@ -709,34 +674,8 @@ def page_detail(lang, slug):
 
 @app.route('/<lang>/page/<slug>/amp')
 def page_detail_amp(lang, slug):
-    """AMP version of page."""
-    if lang not in LANGUAGES:
-        return redirect(url_for('index', lang=DEFAULT_LANGUAGE))
-    
-    enabled_languages = get_enabled_languages()
-    if lang not in enabled_languages:
-        abort(404)
-    
-    g.language = lang
-    blog_title = get_setting(f'blog_title_{lang}', get_setting('blog_title', 'My Blog'))
-    db = get_db()
-    
-    now = datetime.now().isoformat()
-    page = db.execute('''
-        SELECT * FROM pages 
-        WHERE language = ? AND slug = ? AND status = 'published' AND publish_date <= ?
-    ''', (lang, slug, now)).fetchone()
-    
-    if not page:
-        abort(404)
-
-    page = dict(page)
-    page['reading_time'] = calculate_reading_time(page['content'])
-    
-    return render_template('page_amp.html',
-                         page=page,
-                         lang=lang,
-                         blog_title=blog_title)
+    """AMP was removed; keep old /amp URLs (indexed links, AMP caches) working."""
+    return redirect(url_for('page_detail', lang=lang, slug=slug), code=301)
 
 
 @app.route('/<lang>/contact', methods=['GET', 'POST'])
