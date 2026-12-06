@@ -95,6 +95,8 @@
       "replying_to": "Antwort auf",
       "error_required": "Name und Kommentar sind erforderlich.",
       "error_generic": "Ihr Kommentar kann derzeit nicht gesendet werden.",
+      "error_spam": "Ihr Kommentar wirkt automatisiert. Bitte warten Sie einige Sekunden und versuchen Sie es erneut.",
+      "error_links": "Zu viele Links in Ihrem Kommentar.",
       "error_captcha": "Captcha ist falsch. Bitte erneut versuchen.",
       "submitted": "Danke! Ihr Kommentar wartet auf Freigabe.",
       "emoji_toggle": "Emoji hinzufügen",

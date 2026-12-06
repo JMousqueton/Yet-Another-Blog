@@ -1103,6 +1103,12 @@ def calculate_reading_time(text):
     reading_time = max(1, round(word_count / 200))
     return reading_time
 
+# Comment anti-spam tuning
+COMMENT_MIN_FILL_SECONDS = 3
+COMMENT_MAX_FORM_AGE_SECONDS = 24 * 3600
+COMMENT_MAX_LINKS = 1
+COMMENT_LINK_RE = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
+
 def clean_comment_content(text):
     """Strip HTML/markdown-like syntax so only plain text and emojis remain."""
     if not text:
@@ -1651,6 +1657,7 @@ def post_detail(lang, slug):
         prompt, answer = generate_captcha(lang)
         session['comment_captcha_prompt'] = prompt
         session['comment_captcha_answer'] = answer
+        session['comment_form_ts'] = time.time()
         captcha_prompt = prompt
     
     # Get reaction counts and user's reaction
@@ -1725,6 +1732,7 @@ def admin_bulk_comment_action():
 
 @app.route('/<lang>/post/<slug>/comment', methods=['POST'])
 @limiter.limit('5 per minute')
+@limiter.limit('20 per hour')
 def submit_comment(lang, slug):
     # List of unauthorized names (case-insensitive)
     UNAUTHORIZED_NAMES = [
@@ -1771,7 +1779,28 @@ def submit_comment(lang, slug):
     content_raw = request.form.get('content') or ''
     parent_id_raw = request.form.get('parent_id')
     captcha_input = request.form.get('captcha_answer', '').strip()
-    expected = session.get('comment_captcha_answer')
+    # Captcha is single-use: pop it so one solved answer can't be replayed by a bot.
+    expected = session.pop('comment_captcha_answer', None)
+    form_ts = session.pop('comment_form_ts', None)
+
+    if not session.get('is_admin'):
+        back = url_for('post_detail', lang=lang, slug=slug) + '#comments'
+
+        # Honeypot: humans never see this field. Pretend success so bots don't adapt.
+        if (request.form.get('website') or '').strip():
+            flash(msg('submitted', 'Thank you! Your comment is awaiting moderation.'), 'success')
+            return redirect(back)
+
+        # Time trap: bots submit instantly (or replay a stale form).
+        elapsed = time.time() - form_ts if isinstance(form_ts, (int, float)) else None
+        if elapsed is None or elapsed < COMMENT_MIN_FILL_SECONDS or elapsed > COMMENT_MAX_FORM_AGE_SECONDS:
+            flash(msg('error_spam', 'Your comment looks automated. Please wait a few seconds and try again.'), 'error')
+            return redirect(back)
+
+        # Link spam: legitimate comments rarely need more than one link.
+        if len(COMMENT_LINK_RE.findall(content_raw)) > COMMENT_MAX_LINKS:
+            flash(msg('error_links', 'Too many links in your comment.'), 'error')
+            return redirect(back)
 
     # Validate captcha only for non-admin users
     if not session.get('is_admin'):

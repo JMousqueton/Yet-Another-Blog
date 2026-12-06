@@ -94,6 +94,8 @@
     "replying_to": "Replying to",
     "error_required": "Name and comment are required.",
     "error_generic": "Unable to submit your comment right now.",
+    "error_spam": "Your comment looks automated. Please wait a few seconds and try again.",
+    "error_links": "Too many links in your comment.",
     "error_captcha": "Captcha is incorrect. Please try again.",
     "submitted": "Thank you! Your comment is awaiting moderation.",
     "emoji_toggle": "Add emoji",
