@@ -97,8 +97,35 @@ sudo nano /etc/systemd/system/yet-another-blog.service
 User=bloguser
 Group=www-data
 WorkingDirectory=/var/www/yet-another-blog
-ExecStart=/var/www/yet-another-blog/venv/bin/python /var/www/yet-another-blog/app.py
+ExecStart=/var/www/yet-another-blog/venv/bin/gunicorn --config gunicorn.conf.py app:app
 ```
+
+The app runs under [Gunicorn](https://gunicorn.org/) (configured in `gunicorn.conf.py`), not the Flask
+development server. It listens on `HOST`:`PORT` from your `.env`, so keep `HOST=127.0.0.1` and
+`PORT=5001` to match the Nginx upstream below.
+
+### Why one worker
+
+The service runs **1 worker with 4 threads** on purpose. Rate limiting (in-memory) and the scheduler that
+publishes scheduled posts are per process, so extra workers would loosen the limits and run every job
+several times. Tune concurrency with `GUNICORN_THREADS` in `.env`. Only raise `GUNICORN_WORKERS` after
+switching Flask-Limiter to shared storage (e.g. Redis) and running the scheduler in a single separate
+process (`SCHEDULER_ENABLED=false` on the web workers).
+
+### Upgrading an existing installation from `python app.py`
+
+```bash
+cd /var/www/yet-another-blog
+git pull
+source venv/bin/activate && pip install -r requirements.txt   # installs gunicorn
+sudo cp etc/yet-another-blog.service /etc/systemd/system/      # then re-apply your User/Group/paths
+sudo systemctl daemon-reload
+sudo systemctl restart yet-another-blog
+sudo journalctl -u yet-another-blog -n 30                      # expect "Listening at: http://127.0.0.1:5001"
+```
+
+`update.sh` installs new dependencies but cannot change the unit file, so the copy and `daemon-reload` above
+are a one-time manual step.
 
 ### Enable and start the service
 
@@ -331,7 +358,8 @@ ls -la /var/www/yet-another-blog
 # Test manually
 cd /var/www/yet-another-blog
 source venv/bin/activate
-python app.py
+gunicorn --config gunicorn.conf.py app:app   # same as the service
+# or the Flask development server: python app.py
 ```
 
 ### Nginx issues

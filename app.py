@@ -17,7 +17,9 @@ import routes  # noqa: F401  (registers all routes)
 scheduler = BackgroundScheduler()
 scheduler.add_job(func=update_scheduled_posts, trigger="interval", minutes=SCHEDULER_INTERVAL)
 scheduler.add_job(func=purge_old_views, trigger="interval", hours=24)  # Run daily
-scheduler.start()
+# Set SCHEDULER_ENABLED=false on processes that must not run the jobs (e.g. extra web workers).
+if os.getenv('SCHEDULER_ENABLED', 'true').lower() in ('true', '1', 't', 'yes'):
+    scheduler.start()
 
 
 if __name__ == '__main__':
