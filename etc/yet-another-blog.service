@@ -12,7 +12,11 @@ User=www-data
 Group=www-data
 WorkingDirectory=/var/www/yet-another-blog
 Environment="PATH=/var/www/yet-another-blog/venv/bin"
-ExecStart=/var/www/yet-another-blog/venv/bin/python /var/www/yet-another-blog/app.py
+# Production WSGI server (config in gunicorn.conf.py; bind address comes from HOST/PORT in .env)
+ExecStart=/var/www/yet-another-blog/venv/bin/gunicorn --config gunicorn.conf.py app:app
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=40
 
 # Restart on failure
 Restart=always

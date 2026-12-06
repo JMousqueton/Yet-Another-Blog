@@ -16,3 +16,4 @@ nh3==0.3.8
 PyOTP==2.12.4
 qrcode==8.2
 pypdf==7.3.0
+gunicorn==27.0.1
