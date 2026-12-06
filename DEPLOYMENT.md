@@ -71,7 +71,16 @@ SMTP_PORT=587
 SMTP_LOGIN=your-email@example.com
 SMTP_PASSWORD=your-smtp-password
 SMTP_FROM=no-reply@example.com
+
+# Passkeys: optional, only needed if the app is behind a proxy that rewrites Host.
+# Use your public domain. Changing it later invalidates every registered passkey.
+# WEBAUTHN_RP_ID=blog.example.com
+# WEBAUTHN_ORIGIN=https://blog.example.com
 ```
+
+Passkeys need HTTPS (or `localhost`) and a real domain name, not an IP address. Authors add them
+under **Profile → Manage 2FA → Passkeys**. A passkey sign-in requires the device PIN or biometric,
+so it replaces both the password and the 2FA code.
 
 ### Set proper permissions
 

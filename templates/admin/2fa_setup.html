@@ -206,4 +206,35 @@
         </form>
     {% endif %}
 </div>
+<div class="setup-card mt-4" id="passkeys">
+    <h3><i class="fas fa-key"></i> Passkeys</h3>
+    <p>A passkey lets you sign in with your fingerprint, face or device PIN instead of a password and a code. It counts as both factors.</p>
+    {% if passkeys %}
+    <ul class="list-group mb-3">
+        {% for pk in passkeys %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>
+                <i class="fas fa-key text-muted"></i> <strong>{{ pk.name }}</strong><br>
+                <small class="text-muted">Added {{ pk.created_at }}{% if pk.last_used_at %} · last used {{ pk.last_used_at }}{% endif %}</small>
+            </span>
+            <form method="POST" action="{{ url_for('passkey_delete', passkey_id=pk.id) }}" data-confirm="Remove this passkey?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i> Remove</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-muted">No passkeys yet.</p>
+    {% endif %}
+    <div class="input-group" id="passkeySupported" style="display: none;">
+        <input type="text" class="form-control" id="passkeyName" placeholder="Name, e.g. MacBook Touch ID" maxlength="60">
+        <button type="button" class="btn btn-primary" data-click="registerPasskey" data-csrf="{{ csrf_token() }}">
+            <i class="fas fa-plus-circle"></i> Add a passkey
+        </button>
+    </div>
+    <div class="alert alert-warning mt-3" id="passkeyUnsupported" style="display: none;">This browser does not support passkeys.</div>
+    <div class="alert alert-danger mt-3" id="passkeyError" style="display: none;"></div>
+</div>
+<script src="{{ url_for('static', filename='js/passkeys.js') }}"></script>
 {% endblock %}

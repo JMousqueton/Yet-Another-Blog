@@ -107,6 +107,7 @@ def admin_2fa_setup():
     """Setup 2FA for current user."""
     db = get_db()
     user = db.execute('SELECT * FROM authors WHERE id = ?', (session['user_id'],)).fetchone()
+    passkeys = db.execute('SELECT * FROM passkeys WHERE author_id = ? ORDER BY created_at', (user['id'],)).fetchall()
     
     if request.method == 'POST':
         action = request.form.get('action')
@@ -135,7 +136,7 @@ def admin_2fa_setup():
             session['temp_totp_secret'] = secret
             
             return render_template('admin/2fa_setup.html',
-                                 user=user,
+                                 user=user, passkeys=passkeys,
                                  qr_code=qr_code_data,
                                  secret=secret,
                                  setup_step='verify')
@@ -180,4 +181,4 @@ def admin_2fa_setup():
                 else:
                     flash('Invalid code. 2FA not disabled.', 'error')
     
-    return render_template('admin/2fa_setup.html', user=user, setup_step='start')
+    return render_template('admin/2fa_setup.html', user=user, passkeys=passkeys, setup_step='start')

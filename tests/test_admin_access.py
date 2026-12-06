@@ -12,9 +12,11 @@ AUTHOR_ALLOWED = {
     "admin_publish_page_now", "admin_authors", "admin_edit_author", "admin_statistics",
     "api_post_stats", "api_autosave", "admin_about", "admin_logout", "admin_2fa_setup",
     # public by design: the login screens themselves
-    "admin_login", "admin_2fa_verify",
+    "admin_login", "admin_2fa_verify", "passkey_login_options", "passkey_login_verify",
+    # passkey management belongs to the logged-in author themselves
+    "passkey_register_options", "passkey_register_verify", "passkey_delete",
 }
-PUBLIC_ADMIN = {"admin_login", "admin_2fa_verify"}
+PUBLIC_ADMIN = {"admin_login", "admin_2fa_verify", "passkey_login_options", "passkey_login_verify"}
 
 
 def _admin_rules(app):
@@ -28,7 +30,7 @@ def _admin_rules(app):
 def _url(rule):
     url = rule.rule
     for part in ("<int:post_id>", "<int:page_id>", "<int:author_id>", "<int:message_id>",
-                 "<int:comment_id>"):
+                 "<int:comment_id>", "<int:passkey_id>"):
         url = url.replace(part, "999999")
     return url.replace("<filename>", "nothing.webp")
 

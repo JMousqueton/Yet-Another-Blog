@@ -58,7 +58,7 @@ def clean_db():
     if _SETTINGS_BASELINE:
         marks = ",".join("?" * len(_SETTINGS_BASELINE[0]))
         conn.executemany(f"INSERT INTO settings VALUES ({marks})", _SETTINGS_BASELINE)
-    for table in ("comments", "posts", "pages", "contact_messages", "post_views", "authors"):
+    for table in ("comments", "posts", "pages", "contact_messages", "post_views", "passkeys", "authors"):
         try:
             conn.execute(f"DELETE FROM {table}")
         except sqlite3.OperationalError:

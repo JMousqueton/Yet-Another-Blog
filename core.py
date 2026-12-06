@@ -102,6 +102,9 @@ if not _SECRET_KEY or _SECRET_KEY == 'dev-secret-key-change-this':
 app.config['SECRET_KEY'] = _SECRET_KEY
 app.config['APP_ID'] = os.getenv('APP_ID', 'multilingual-blog')
 app.config['APP_NAME'] = os.getenv('APP_NAME', 'My Multilingual Blog')
+# WebAuthn (passkeys). Unset = derive from the request host; set both behind unusual proxies.
+app.config['WEBAUTHN_RP_ID'] = os.getenv('WEBAUTHN_RP_ID', '')
+app.config['WEBAUTHN_ORIGIN'] = os.getenv('WEBAUTHN_ORIGIN', '')
 # CSRF tokens expire after 1 hour (Flask-WTF default).
 
 # Session cookie security
