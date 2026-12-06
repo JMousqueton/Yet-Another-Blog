@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 from functools import wraps
 from PIL import Image, ImageDraw, ImageFont
 import warnings
-from urllib.parse import urlparse
 # Reject images that decode to more than ~25 megapixels to prevent decompression-bomb DoS.
 # Also promote Pillow's "approaching limit" warning to an exception so we never decode huge images.
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -58,18 +57,27 @@ def _verify_totp_no_replay(db, user, code):
 
 
 def _safe_redirect(target, fallback):
-    """Redirect to target only if it is a safe relative URL; otherwise use fallback.
+    """Redirect to target only if it stays on this host; otherwise use fallback.
 
     Prevents open-redirect / phishing chains via attacker-controlled Referer or
-    `next` parameters by allowing only local relative paths.
+    `next` parameters. Only the path/query of a same-host URL is used, and
+    anything browsers could read as another host is rejected: scheme-relative
+    ("//evil.com"), backslash tricks ("/\\evil.com") and control characters.
     """
-    if target:
+    if target and isinstance(target, str):
         try:
-            normalized_target = target.replace('\\', '')
-            parsed = urlparse(normalized_target)
-            if not parsed.netloc and not parsed.scheme and normalized_target.startswith('/'):
-                return redirect(normalized_target)
-        except Exception:
+            if '\\' not in target and not any(ord(ch) < 32 for ch in target):
+                parsed = urlparse(target)
+                same_host = not parsed.netloc or parsed.netloc == request.host
+                if parsed.scheme in ('', 'http', 'https') and same_host and parsed.path.startswith('/') \
+                        and not parsed.path.startswith('//'):
+                    safe = parsed.path
+                    if parsed.query:
+                        safe += '?' + parsed.query
+                    if parsed.fragment:
+                        safe += '#' + parsed.fragment
+                    return redirect(safe)
+        except ValueError:
             pass
     return redirect(fallback)
 
@@ -255,6 +263,15 @@ LANGUAGES = {
 }
 
 DEFAULT_LANGUAGE = os.getenv('DEFAULT_LANGUAGE', 'en')
+
+
+def canonical_lang(value):
+    """Return the matching key of LANGUAGES, or DEFAULT_LANGUAGE.
+
+    The result always comes from our own table, never from the request, so it is
+    safe to put in cookies and redirects.
+    """
+    return next((code for code in LANGUAGES if code == value), DEFAULT_LANGUAGE)
 DATABASE_PATH = os.getenv('DATABASE_PATH', 'blog.db')
 SCHEDULER_INTERVAL = int(os.getenv('SCHEDULER_INTERVAL', '5'))
 
@@ -711,6 +728,19 @@ def get_top_not_helpful_posts(limit=10):
     '''
     return db.execute(query, (limit,)).fetchall()
 
+def _host_in(referrer, *domains):
+    """True if the referrer URL's host is one of `domains` or a subdomain of one.
+
+    Substring checks were wrong: 'x.com' matched netflix.com and 't.co' matched
+    microsoft.com, and a crafted Referer could claim to be any search engine.
+    """
+    try:
+        host = (urlparse(referrer if '//' in referrer else '//' + referrer).hostname or '').lower()
+    except ValueError:
+        return False
+    return any(host == d or host.endswith('.' + d) for d in domains)
+
+
 def get_traffic_sources(days=30):
     """Get traffic sources for the last N days."""
     db = get_db()
@@ -732,42 +762,28 @@ def get_traffic_sources(days=30):
     
     for row in results:
         referrer = row['referrer'] or 'direct'
-        host = None
-        if referrer != 'direct':
-            parsed = urlparse(referrer)
-            host = (parsed.hostname or '').lower()
-
-        if host and (host == 'google.com' or host.endswith('.google.com')):
+        
+        if 'google' in referrer.lower():
             sources['Google'] += row['count']
-        elif host and (host == 'bing.com' or host.endswith('.bing.com')):
+        elif _host_in(referrer, 'bing.com'):
             sources['Bing'] += row['count']
-        elif host and (host == 'yahoo.com' or host.endswith('.yahoo.com')):
+        elif 'yahoo' in referrer.lower():
             sources['Yahoo'] += row['count']
-        elif host and (host == 'facebook.com' or host.endswith('.facebook.com')):
+        elif 'facebook' in referrer.lower():
             sources['Facebook'] += row['count']
-        elif host and (
-            host == 'twitter.com' or host.endswith('.twitter.com') or
-            host == 'x.com' or host.endswith('.x.com') or
-            host == 't.co' or host.endswith('.t.co')
-        ):
+        elif 'twitter' in referrer.lower() or _host_in(referrer, 'x.com', 't.co'):
             sources['Twitter/X'] += row['count']
-        elif host and (
-            host == 'linkedin.com' or host.endswith('.linkedin.com') or
-            host == 'lnkd.in' or host.endswith('.lnkd.in')
-        ):
+        elif 'linkedin' in referrer.lower() or 'lnkd.in' in referrer.lower():
             sources['LinkedIn'] += row['count']
-        elif host and (host == 'bsky.app' or host.endswith('.bsky.app')):
+        elif 'bsky.app' in referrer.lower():
             sources['Bluesky'] += row['count']
-        elif host and (
-            host == 'yandex.ru' or host.endswith('.yandex.ru') or
-            host == 'yandex.com' or host.endswith('.yandex.com')
-        ):
+        elif _host_in(referrer, 'yandex.ru', 'yandex.com'):
             sources['Yandex'] += row['count']
-        elif host and (host == 'ecosia.org' or host.endswith('.ecosia.org')):
+        elif _host_in(referrer, 'ecosia.org'):
             sources['Ecosia'] += row['count']
-        elif host and (host == 'duckduckgo.com' or host.endswith('.duckduckgo.com')):
+        elif 'duckduckgo' in referrer.lower():
             sources['DuckDuckGo'] += row['count']
-        elif host and (host == 'baidu.com' or host.endswith('.baidu.com')):
+        elif 'baidu' in referrer.lower():
             sources['Baidu'] += row['count']
         elif referrer == 'direct':
             sources['Direct'] += row['count']
@@ -1122,7 +1138,7 @@ def clean_comment_content(text):
     if not text:
         return ''
     # Remove HTML tags
-    cleaned = re.sub(r'<[^>]+>', '', text)
+    cleaned = re.sub(r'<[^<>]+>', '', text)  # [^<>] keeps matching linear on inputs like '<<<<<'
     # Drop common markdown control characters
     cleaned = re.sub(r'[`*_#~>|]', '', cleaned)
     # Normalize whitespace and trim length

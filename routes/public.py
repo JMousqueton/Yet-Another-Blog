@@ -7,6 +7,7 @@ from feedgen.feed import FeedGenerator
 from flask import Response, abort, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
 from markupsafe import escape as html_escape
 from core import (
+    canonical_lang,
     COMMENT_LINK_RE,
     COMMENT_MAX_FORM_AGE_SECONDS,
     COMMENT_MAX_LINKS,
@@ -361,8 +362,7 @@ def post_detail(lang, slug):
     
     # Set language cookie if not already set
     if not has_language_cookie:
-        safe_lang = lang if lang in LANGUAGES else DEFAULT_LANGUAGE
-        response.set_cookie('preferred_language', safe_lang, max_age=365*24*60*60)  # 1 year
+        response.set_cookie('preferred_language', canonical_lang(lang), max_age=365*24*60*60)  # 1 year
     
     return response
 
@@ -631,7 +631,6 @@ def page_detail(lang, slug):
     if lang not in enabled_languages:
         abort(404)
     
-    safe_lang = lang if (lang in LANGUAGES and lang in enabled_languages) else DEFAULT_LANGUAGE
     has_language_cookie = request.cookies.get('preferred_language')
     g.language = lang
     meta_description = get_setting(f'blog_description_{lang}', get_setting('blog_description_en', ''))
@@ -674,7 +673,7 @@ def page_detail(lang, slug):
                          blog_subtitle=blog_subtitle))
 
     if not has_language_cookie:
-        response.set_cookie('preferred_language', safe_lang, max_age=365*24*60*60)
+        response.set_cookie('preferred_language', canonical_lang(lang), max_age=365*24*60*60)
     
     return response
 
@@ -937,16 +936,17 @@ def rss_feed(lang):
 @app.route('/set-language/<lang>')
 def set_language(lang):
     """Set language preference cookie."""
-    selected_lang = DEFAULT_LANGUAGE
-
-    # Check if language is valid and enabled
+    if lang not in LANGUAGES:
+        lang = DEFAULT_LANGUAGE
+    
+    # Check if language is enabled
     enabled_languages = get_enabled_languages()
-    if lang in LANGUAGES and lang in enabled_languages:
-        selected_lang = lang
+    if lang not in enabled_languages:
+        lang = DEFAULT_LANGUAGE
     
     # Redirect directly to the language path
-    # Redirect to the language index using a server-generated URL
-    response = make_response(redirect(url_for('index', lang=lang)))
+    response = make_response(redirect(url_for('index', lang=canonical_lang(lang))))
+    response.set_cookie('preferred_language', canonical_lang(lang), max_age=365*24*60*60)  # 1 year
     return response
 
 

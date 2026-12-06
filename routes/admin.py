@@ -5,6 +5,7 @@ from PIL import Image
 from database import derived_tables, rebuild_fts
 from datetime import datetime
 from flask import abort, flash, jsonify, make_response, redirect, render_template, request, session, url_for
+from werkzeug.security import safe_join
 from werkzeug.utils import secure_filename
 from core import (
     LANGUAGES,
@@ -31,11 +32,6 @@ from core import (
     save_author_image,
     set_setting,
 )
-
-
-def _quote_sqlite_identifier(name):
-    """Safely quote a SQLite identifier (table/column name)."""
-    return '"' + str(name).replace('"', '""') + '"'
 
 
 # Bulk approve/delete for comments
@@ -1021,38 +1017,18 @@ def admin_media():
 def admin_delete_media(filename):
     """Delete a media file."""
     try:
-        uploads_root = os.path.realpath(os.path.join('static', 'uploads'))
-        safe_name = secure_filename(filename)
+        # safe_join returns None for anything that would escape the uploads directory
+        uploads_dir = os.path.join('static', 'uploads')
+        filepath = safe_join(uploads_dir, os.path.basename(filename))
 
-        if not safe_name:
-            flash('Invalid filename', 'error')
-            return redirect(url_for('admin_media'))
-
-        filepath = os.path.realpath(os.path.join(uploads_root, safe_name))
-
-        # Verify resolved path is strictly within uploads directory
-        if not filepath.startswith(uploads_root + os.sep):
-            flash('Invalid file path', 'error')
-            return redirect(url_for('admin_media'))
-
-        if os.path.exists(filepath) and os.path.isfile(filepath):
-            return redirect(url_for('admin_media'))
-
-        filepath = os.path.realpath(os.path.join(uploads_root, safe_name))
-
-        # Ensure the resolved path is strictly within uploads_root
-        if os.path.commonpath([uploads_root, filepath]) != uploads_root:
-
-            return redirect(url_for('admin_media'))
-
-        if os.path.exists(filepath):
+        if filepath and os.path.isfile(filepath):
             os.remove(filepath)
             flash('Image deleted successfully!', 'success')
         else:
             flash('File not found', 'error')
     except Exception as e:
         flash(f'Error deleting image: {str(e)}', 'error')
-
+    
     return redirect(url_for('admin_media'))
 
 
@@ -1388,7 +1364,7 @@ def api_export_database():
         
     except Exception:
         app.logger.exception("Export error")
-        return jsonify({'success': False, 'message': 'An internal error occurred while exporting the database.'}), 500
+        return jsonify({'success': False, 'message': 'Export failed. See the server log for details.'}), 500
 
 
 @app.route('/admin/api/purge-old-views', methods=['POST'])
@@ -1411,32 +1387,30 @@ def api_purge_old_views():
             'deleted': deleted_count,
             'message': f'Purged {deleted_count} entries older than 30 days'
         })
-    except Exception as e:
-        app.logger.exception("Failed to purge old post views")
+    except Exception:
+        app.logger.exception("Purge old views error")
         return jsonify({
             'success': False,
-            'error': 'An internal error occurred while purging old views.'
+            'error': 'Purge failed. See the server log for details.'
         }), 500
 
 
-        def _quote_sqlite_identifier(identifier: str) -> str:
-            return '"' + identifier.replace('"', '""') + '"'
+def _quote_ident(name):
+    """Quote an SQL identifier. Names are already checked against the live schema;
+    quoting is defence in depth so an odd name can never change the statement."""
+    return '"' + str(name).replace('"', '""') + '"'
+
 
 @app.route('/admin/api/import-database', methods=['POST'])
 @login_required
 @admin_required
 @limiter.limit('5 per day')  # Prevent abuse of database imports
 def api_import_database():
-        trusted_tables = {row['name'] for row in valid_tables_rows}
-        valid_tables = trusted_tables - skip
+    """Import database from JSON backup."""
     try:
         if 'file' not in request.files:
             return jsonify({'success': False, 'message': 'No file provided'}), 400
         
-        def _quote_sqlite_identifier(name):
-            """Safely quote a SQLite identifier (table/column name)."""
-                db.execute(f"DELETE FROM {_quote_sqlite_identifier(table_name)}")
-
         file = request.files['file']
         if file.filename == '':
             return jsonify({'success': False, 'message': 'No file selected'}), 400
@@ -1444,79 +1418,64 @@ def api_import_database():
         erase = request.form.get('erase', 'false') == 'true'
         
         # Read JSON data
-        trusted_table_columns = {}
-        for safe_table_name in valid_tables:
-            trusted_table_columns[safe_table_name] = {
-                col['name']
-                for col in db.execute(f'PRAGMA table_info("{safe_table_name.replace(chr(34), chr(34) * 2)}")').fetchall()
-            }
         try:
             import_data = json.load(file)
-            trusted_table_name = table_name
         except json.JSONDecodeError:
-            # Build whitelist/map of valid columns for this table from schema
-            for safe_table_name in valid_tables:
-                quoted_table = f'"{safe_table_name.replace(chr(34), chr(34) * 2)}"'
-                db.execute(f"DELETE FROM {quoted_table}")
-            ).fetchall()
-            valid_columns_map = {col['name']: col['name'] for col in pragma_rows}
+            return jsonify({'success': False, 'message': 'Invalid JSON file'}), 400
+        
+        db = get_db()
+
+        # Build whitelist of valid table names from actual DB schema
         valid_tables_rows = db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-                safe_table_name = _quote_sqlite_identifier(table_name)
-                db.execute(f"DELETE FROM {safe_table_name}")
-                input_columns = list(row.keys())
+        ).fetchall()
+        skip = derived_tables(db)
         valid_tables = {row['name'] for row in valid_tables_rows} - skip
-                invalid_cols = [c for c in input_columns if c not in valid_columns_map]
+
         # If erase option is checked, delete all data from tables
         if erase:
-            safe_table_name = table_name
-            valid_columns = trusted_table_columns[safe_table_name]
-            quoted_table = f'"{safe_table_name.replace(chr(34), chr(34) * 2)}"'
-                quoted_table = _quote_sqlite_identifier(trusted_table_name)
-                    f"PRAGMA table_info({_quote_sqlite_identifier(table_name)})"
-                ).fetchall()
+            # Deleting posts fires FTS triggers; make sure the index is consistent first.
+            rebuild_fts(db)
+            for table_name in valid_tables:
+                db.execute(f"DELETE FROM {_quote_ident(table_name)}")
 
-                        f"INSERT INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
+        # Import each table
         imported_count = 0
-            safe_table_name = _quote_sqlite_identifier(table_name)
         for table_name, table_data in import_data.get('tables', {}).items():
             # Older backups contain FTS internals; restoring those corrupts search. Rebuilt below.
-                        f"INSERT OR REPLACE INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
+            if table_name in skip:
                 continue
             # Validate table name against actual schema
-                quoted_columns = [f'"{c.replace(chr(34), chr(34) * 2)}"' for c in columns]
-                col_list = ','.join(quoted_columns)
+            if table_name not in valid_tables:
                 return jsonify({'success': False, 'message': f'Unknown table: {table_name}'}), 400
 
             # Build whitelist of valid columns for this table
-                        f"INSERT INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
-                quoted_table_name = _quote_sqlite_identifier(table_name)
+            valid_columns = {
                 col['name']
-                for col in db.execute(f"PRAGMA table_info({table_name})").fetchall()
+                for col in db.execute(f"PRAGMA table_info({_quote_ident(table_name)})").fetchall()
             }
-                        f"INSERT OR REPLACE INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
+
             rows = table_data.get('rows', [])
 
-                quoted_columns = [_quote_sqlite_identifier(c) for c in columns]
-                col_list = ','.join(quoted_columns)
-                        f"INSERT OR REPLACE INTO {quoted_table_name} ({col_list}) VALUES ({placeholders})",
+            for row in rows:
+                columns = list(row.keys())
                 # Validate every column name against the actual table schema
                 invalid_cols = [c for c in columns if c not in valid_columns]
-                        f"INSERT INTO {safe_table_name} ({col_list}) VALUES ({placeholders})",
+                if invalid_cols:
                     return jsonify({'success': False, 'message': f'Unknown columns in {table_name}: {invalid_cols}'}), 400
 
                 values = list(row.values())
                 placeholders = ','.join(['?' for _ in columns])
-                        f"INSERT OR REPLACE INTO {safe_table_name} ({col_list}) VALUES ({placeholders})",
+                col_list = ','.join(_quote_ident(c) for c in columns)
 
                 if erase:
                     db.execute(
-                        f"INSERT INTO {table_name} ({col_list}) VALUES ({placeholders})",
+                        f"INSERT INTO {_quote_ident(table_name)} ({col_list}) VALUES ({placeholders})",
                         values
                     )
                 else:
                     db.execute(
-                        f"INSERT OR REPLACE INTO {table_name} ({col_list}) VALUES ({placeholders})",
+                        f"INSERT OR REPLACE INTO {_quote_ident(table_name)} ({col_list}) VALUES ({placeholders})",
                         values
                     )
                 imported_count += 1
@@ -1530,11 +1489,9 @@ def api_import_database():
         
         return jsonify({'success': True, 'message': message})
         
-    except Exception as e:
-        print(f"Import error: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'success': False, 'message': 'An internal error occurred while importing the database.'}), 500
+    except Exception:
+        app.logger.exception("Import error")
+        return jsonify({'success': False, 'message': 'Import failed. See the server log for details.'}), 500
 
 
 @app.route('/admin/statistics')
@@ -1714,11 +1671,9 @@ def api_autosave():
                 
                 return jsonify({'success': True, 'message': 'Draft created', 'post_id': cursor.lastrowid})
                 
-    except Exception as e:
-        print(f"Auto-save error: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        return jsonify({'success': False, 'message': 'An internal error occurred while auto-saving.'}), 500
+    except Exception:
+        app.logger.exception("Auto-save error")
+        return jsonify({'success': False, 'message': 'Auto-save failed. See the server log for details.'}), 500
 
 
 @app.route('/admin/about')
