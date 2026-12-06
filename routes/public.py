@@ -943,8 +943,8 @@ def set_language(lang):
         selected_lang = lang
     
     # Redirect directly to the language path
-    response = make_response(redirect(f'/{selected_lang}'))
-    response.set_cookie('preferred_language', selected_lang, max_age=365*24*60*60)  # 1 year
+    # Redirect to the language index using a server-generated URL
+    response = make_response(redirect(url_for('index', lang=lang)))
     return response
 
 
