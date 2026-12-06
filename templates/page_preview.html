@@ -21,7 +21,7 @@
             | Scheduled for {{ page.publish_date[:16] }}
             {% endif %}
         </div>
-        <button type="button" class="btn btn-light btn-sm" onclick="publishNow({{ page.id }})">
+        <button type="button" class="btn btn-light btn-sm" data-click="publishNow" data-args='{{ [page.id]|tojson }}'>
             <i class="fas fa-check-circle"></i> Publish Now
         </button>
     </div>
@@ -116,8 +116,8 @@
 }
 </style>
 
-<script>
-function publishNow(pageId) {
+<script nonce="{{ csp_nonce() }}">
+function publishNow(pageId, event) {
     if (!confirm('Are you sure you want to publish this page now?')) {
         return;
     }

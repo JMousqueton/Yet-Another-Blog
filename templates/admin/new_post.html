@@ -118,7 +118,7 @@
                         <div class="mb-3">
                             <label for="slug" class="form-label required">
                                 Slug 
-                                <small class="slug-generator" onclick="generateSlug()">
+                                <small class="slug-generator" data-click="generateSlug">
                                     <i class="fas fa-magic"></i> Generate from title
                                 </small>
                             </label>
@@ -210,7 +210,7 @@
                                    value="{{ form_data.publish_date or '' }}"
                                    required>
                             <small class="form-text text-muted">
-                                <a href="#" onclick="setNow(); return false;">Set to now</a>
+                                <a href="#" data-click="setNow" data-prevent>Set to now</a>
                             </small>
                         </div>
                         
@@ -276,7 +276,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         // Generate slug from title
         function generateSlug() {
             const title = document.getElementById('title').value || '';
@@ -358,7 +358,7 @@
     
     <!-- EasyMDE Markdown Editor -->
     <script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         // Initialize EasyMDE markdown editor
         const easyMDE = new EasyMDE({
             element: document.getElementById('content'),

@@ -52,7 +52,7 @@
                     </div>
                 </form>
 
-                <script>
+                <script nonce="{{ csp_nonce() }}">
                 (function () {
                     const input   = document.getElementById('hero-search-input');
                     const list    = document.getElementById('search-suggestions');

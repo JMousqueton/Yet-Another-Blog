@@ -538,7 +538,7 @@ textarea.form-control {
                         </div>
                         
                         <p class="text-muted">Download a complete backup of your database as a JSON file.</p>
-                        <button type="button" class="btn btn-success" onclick="exportDatabase()">
+                        <button type="button" class="btn btn-success" data-click="exportDatabase">
                             <i class="fas fa-download"></i> Download Database Backup
                         </button>
                         <div id="exportStatus" class="mt-2"></div>
@@ -568,7 +568,7 @@ textarea.form-control {
                             </label>
                         </div>
 
-                        <button type="button" class="btn btn-warning" onclick="importDatabase()">
+                        <button type="button" class="btn btn-warning" data-click="importDatabase">
                             <i class="fas fa-upload"></i> Import Database
                         </button>
                         <div id="importStatus" class="mt-2"></div>
@@ -588,7 +588,7 @@ textarea.form-control {
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     function exportDatabase() {
         const statusDiv = document.getElementById('exportStatus');
         statusDiv.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Preparing database export...</div>';

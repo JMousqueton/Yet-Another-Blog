@@ -33,7 +33,7 @@
                     <input type="text" class="form-control form-control-lg" id="title" name="title" placeholder="Enter page title" value="{{ form_data.title or '' }}" required>
                 </div>
                 <div class="mb-3">
-                    <label for="slug" class="form-label required">Slug <small class="slug-generator" onclick="generateSlug()"><i class="fas fa-magic"></i> Generate from title</small></label>
+                    <label for="slug" class="form-label required">Slug <small class="slug-generator" data-click="generateSlug"><i class="fas fa-magic"></i> Generate from title</small></label>
                     <input type="text" class="form-control" id="slug" name="slug" placeholder="page-slug" value="{{ form_data.slug or '' }}" pattern="[a-z0-9\-]*" title="Only lowercase letters, numbers, and hyphens" required>
                     <small class="form-text text-muted">URL-friendly version (lowercase, hyphens only)</small>
                 </div>
@@ -65,7 +65,7 @@
                 <div class="mb-3">
                     <label for="publish_date" class="form-label required">Publish Date & Time (UTC)</label>
                     <input type="datetime-local" class="form-control" id="publish_date" name="publish_date" value="{{ form_data.publish_date or '' }}" required>
-                    <small class="form-text text-muted"><a href="#" onclick="setNow(); return false;">Set to now</a></small>
+                    <small class="form-text text-muted"><a href="#" data-click="setNow" data-prevent>Set to now</a></small>
                 </div>
                 <div class="mb-3">
                     <label for="author" class="form-label required">Author</label>
@@ -90,7 +90,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 function generateSlug() {
     const title = document.getElementById('title').value;
     const slug = title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
@@ -115,7 +115,7 @@ updateCharCount('content', 'contentCount');
 window.addEventListener('DOMContentLoaded', () => { if (!document.getElementById('publish_date').value) { setNow(); } });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
-<script>
+<script nonce="{{ csp_nonce() }}">
     const easyMDE = new EasyMDE({ element: document.getElementById('content'), spellChecker: false });
     function refreshContentCount() {
         const counter = document.getElementById('contentCount');

@@ -721,7 +721,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 document.addEventListener('DOMContentLoaded', function() {
     // Reaction handling with AJAX
     const reactionForms = document.querySelectorAll('.reaction-form');

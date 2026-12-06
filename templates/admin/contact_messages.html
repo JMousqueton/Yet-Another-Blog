@@ -10,7 +10,7 @@
         <form class="row g-3 mb-4" method="get">
             <div class="col-md-4">
                 <label class="form-label">Language</label>
-                <select class="form-select" name="language" onchange="this.form.submit()">
+                <select class="form-select" name="language" data-autosubmit>
                     <option value="all" {% if language_filter == 'all' %}selected{% endif %}>All</option>
                     {% for code, info in languages.items() %}
                     <option value="{{ code }}" {% if language_filter == code %}selected{% endif %}>{{ info.flag }} {{ info.name }}</option>
@@ -19,7 +19,7 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Status</label>
-                <select class="form-select" name="status" onchange="this.form.submit()">
+                <select class="form-select" name="status" data-autosubmit>
                     <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All</option>
                     <option value="unread" {% if status_filter == 'unread' %}selected{% endif %}>Unread</option>
                     <option value="read" {% if status_filter == 'read' %}selected{% endif %}>Read</option>
@@ -60,7 +60,7 @@
                             {% endif %}
                         </td>
                         <td class="text-end">
-                            <form method="POST" action="{{ url_for('admin_delete_contact_message', message_id=msg.id) }}" class="d-inline" onsubmit="return confirm('Delete this message?');">
+                            <form method="POST" action="{{ url_for('admin_delete_contact_message', message_id=msg.id) }}" class="d-inline" data-confirm="Delete this message?">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                 <button class="btn btn-sm btn-outline-danger" type="submit"><i class="fas fa-trash"></i></button>
                             </form>

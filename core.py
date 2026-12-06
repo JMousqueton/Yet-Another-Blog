@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from werkzeug.security import generate_password_hash
 from werkzeug.middleware.proxy_fix import ProxyFix
 import os
+import secrets
 from dotenv import load_dotenv
 from functools import wraps
 from PIL import Image, ImageDraw, ImageFont
@@ -120,15 +121,32 @@ limiter = Limiter(
 )
 
 # Add security headers to all responses
+def csp_nonce():
+    """Per-request CSP nonce, generated lazily so pages without inline scripts skip it."""
+    if 'csp_nonce' not in g:
+        g.csp_nonce = secrets.token_urlsafe(16)
+    return g.csp_nonce
+
+
+@app.context_processor
+def inject_csp_nonce():
+    return {'csp_nonce': csp_nonce}
+
+
 @app.after_request
 def add_security_headers(response):
     """Add security headers to prevent XSS, clickjacking, etc."""
-    # Content Security Policy. 'unsafe-inline' for scripts is still required by
-    # several inline <script> blocks in the templates; 'unsafe-eval' has been
-    # dropped — no bundled code needs it.
+    # Scripts: inline <script> blocks need the per-request nonce (templates add it
+    # with nonce="{{ csp_nonce() }}"); there is no 'unsafe-inline' and no
+    # 'unsafe-eval'. Inline event handlers (onclick=...) are not allowed either;
+    # templates use data-* attributes handled by static/js/ui-actions.js.
+    # style-src keeps 'unsafe-inline' because of ~70 style="..." attributes; style
+    # injection is far less dangerous than script injection.
+    nonce = g.get('csp_nonce')
+    script_nonce = f"'nonce-{nonce}' " if nonce else ""
     response.headers['Content-Security-Policy'] = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://platform.twitter.com https://stats.mousqueton.io; "
+        f"script-src 'self' {script_nonce}https://cdn.jsdelivr.net https://platform.twitter.com https://stats.mousqueton.io; "
         "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://cdnjs.cloudflare.com https://maxcdn.bootstrapcdn.com; "
         # maxcdn.bootstrapcdn.com is required by EasyMDE: its stylesheet embeds
         # Font Awesome 4.7 @font-face rules that point there.
@@ -136,6 +154,7 @@ def add_security_headers(response):
         "img-src 'self' data: https:; "
         "connect-src 'self' https://cdn.jsdelivr.net https://platform.twitter.com https://stats.mousqueton.io; "
         "frame-src https://platform.twitter.com https://www.youtube.com https://www.youtube-nocookie.com; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; "
         "frame-ancestors 'none';"
     )
     response.headers['X-Content-Type-Options'] = 'nosniff'
@@ -148,6 +167,18 @@ def add_security_headers(response):
     return response
 
 # Markdown filter for Jinja2 templates
+@app.template_filter('with_nonce')
+def with_nonce_filter(html):
+    """Add this request's CSP nonce to every <script> tag in admin-supplied HTML.
+
+    Used for the tracking-code setting. That HTML is trusted (only an admin can
+    set it), so letting it run is the intended behaviour; without the nonce the
+    CSP would block it.
+    """
+    nonce = csp_nonce()
+    return re.sub(r'<script\b(?![^>]*\bnonce=)', f'<script nonce="{nonce}"', html or '', flags=re.I)
+
+
 @app.template_filter('markdown')
 def markdown_filter(text):
     """Convert markdown text to HTML with embed support."""
