@@ -18,6 +18,18 @@ python export_db.py backup.json --database ../blog.db
 - Human-readable JSON format
 - Progress indicators
 
+### backup_db.py
+Scheduled backup: a consistent database snapshot (WAL-safe, integrity-checked) plus the uploaded media, with
+retention and an optional rsync off-site copy.
+
+```bash
+python scripts/backup_db.py --database blog.db --dest /var/backups/yet-another-blog --keep 14
+python scripts/backup_db.py --database blog.db --dest backups --json --rsync backup@host:/srv/blog/
+```
+
+Run it from a systemd timer (`etc/yet-another-blog-backup.timer`); see `DEPLOYMENT.md`. Exit code 1 means the backup
+failed; 2 means it succeeded locally but the off-site copy failed.
+
 ### import_db.py
 Imports a JSON backup file into the SQLite database.
 

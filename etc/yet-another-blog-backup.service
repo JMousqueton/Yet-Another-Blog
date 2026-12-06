@@ -1,0 +1,20 @@
+# systemd unit that runs one backup. Triggered by yet-another-blog-backup.timer.
+# Copy both files to /etc/systemd/system/ and adjust User, paths and options as needed.
+
+[Unit]
+Description=Yet Another Blog - database and media backup
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/yet-another-blog
+# Add `--rsync backup@host:/srv/blog-backups/` for an off-site copy, `--json` for a portable export.
+ExecStart=/var/www/yet-another-blog/venv/bin/python scripts/backup_db.py --database blog.db --dest /var/backups/yet-another-blog --keep 14
+# The backup directory must exist and be writable by the user above:
+#   sudo install -d -o www-data -g www-data -m 750 /var/backups/yet-another-blog
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+SyslogIdentifier=yet-another-blog-backup
