@@ -153,12 +153,12 @@
                     <div class="media-item-actions mt-auto">
                         <button type="button" 
                                 class="btn btn-sm btn-outline-primary" 
-                                onclick="copyToClipboard('{{ media.url }}')">
+                                data-click="copyToClipboard" data-args='{{ [media.url]|tojson }}'>
                             <i class="fas fa-copy"></i> Copy URL
                         </button>
                         <form method="POST" action="{{ url_for('admin_delete_media', filename=media.filename) }}" style="flex: 1;">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                            <button type="submit" class="btn btn-sm btn-outline-danger w-100" onclick="return confirm('Delete this file?')">
+                            <button type="submit" class="btn btn-sm btn-outline-danger w-100" data-confirm="Delete this file?">
                                 <i class="fas fa-trash"></i> Delete
                             </button>
                         </form>
@@ -177,7 +177,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         // Drag and drop functionality
         const dropZone = document.getElementById('dropZone');
         const fileInput = document.getElementById('mediaInput');

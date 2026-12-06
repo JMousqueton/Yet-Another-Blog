@@ -29,7 +29,7 @@
             | Scheduled for {{ post.publish_date[:16] }}
             {% endif %}
         </div>
-        <button type="button" class="btn btn-light btn-sm" onclick="publishNow({{ post.id }})">
+        <button type="button" class="btn btn-light btn-sm" data-click="publishNow" data-args='{{ [post.id]|tojson }}'>
             <i class="fas fa-check-circle"></i> Publish Now
         </button>
     </div>
@@ -231,8 +231,8 @@
 }
 </style>
 
-<script>
-function publishNow(postId) {
+<script nonce="{{ csp_nonce() }}">
+function publishNow(postId, event) {
     if (!confirm('Are you sure you want to publish this post now?')) {
         return;
     }

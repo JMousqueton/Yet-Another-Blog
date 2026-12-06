@@ -25,7 +25,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="mb-2">
                 <button type="submit" name="action" value="approve" class="btn btn-success btn-sm">Bulk Approve</button>
-                <button type="submit" name="action" value="delete" class="btn btn-danger btn-sm ms-1" onclick="return confirm('Delete selected comments?');">Bulk Delete</button>
+                <button type="submit" name="action" value="delete" class="btn btn-danger btn-sm ms-1" data-confirm="Delete selected comments?">Bulk Delete</button>
             </div>
             <div class="table-responsive">
                 <table class="table align-middle">
@@ -73,7 +73,7 @@
                                         </button>
                                     </form>
                                     {% endif %}
-                                    <form action="{{ url_for('admin_delete_comment', comment_id=comment.id) }}" method="POST" class="d-inline ms-1" onsubmit="return confirm('Delete this comment?');">
+                                    <form action="{{ url_for('admin_delete_comment', comment_id=comment.id) }}" method="POST" class="d-inline ms-1" data-confirm="Delete this comment?">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button class="btn btn-sm btn-outline-danger" type="submit">
                                             <i class="fas fa-trash"></i>
@@ -88,7 +88,7 @@
                 </table>
             </div>
         </form>
-        <script>
+        <script nonce="{{ csp_nonce() }}">
         document.getElementById('select-all').addEventListener('change', function() {
             const checkboxes = document.querySelectorAll('input[name="comment_ids"]');
             for (const cb of checkboxes) { cb.checked = this.checked; }

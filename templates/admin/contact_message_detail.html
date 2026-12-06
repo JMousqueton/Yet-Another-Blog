@@ -35,7 +35,7 @@
                 <button class="btn btn-outline-secondary" type="submit"><i class="fas fa-envelope"></i> Mark as unread</button>
             </form>
             {% endif %}
-            <form method="POST" action="{{ url_for('admin_delete_contact_message', message_id=message.id) }}" onsubmit="return confirm('Delete this message?');">
+            <form method="POST" action="{{ url_for('admin_delete_contact_message', message_id=message.id) }}" data-confirm="Delete this message?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <button class="btn btn-outline-danger" type="submit"><i class="fas fa-trash"></i> Delete</button>
             </form>

@@ -39,7 +39,7 @@
                     <input type="text" class="form-control form-control-lg" id="title" name="title" placeholder="Enter page title" value="{{ form_data.title or page.title or '' }}" required>
                 </div>
                 <div class="mb-3">
-                    <label for="slug" class="form-label required">Slug <small class="slug-generator" onclick="generateSlug()"><i class="fas fa-magic"></i> Generate from title</small></label>
+                    <label for="slug" class="form-label required">Slug <small class="slug-generator" data-click="generateSlug"><i class="fas fa-magic"></i> Generate from title</small></label>
                     <input type="text" class="form-control" id="slug" name="slug" placeholder="page-slug" value="{{ form_data.slug or page.slug or '' }}" pattern="[a-z0-9\-]*" title="Only lowercase letters, numbers, and hyphens" required>
                     <small class="form-text text-muted">URL-friendly version (lowercase, hyphens only)</small>
                 </div>
@@ -69,7 +69,7 @@
                 <div class="mb-3">
                     <label for="publish_date" class="form-label required">Publish Date & Time (UTC)</label>
                     <input type="datetime-local" class="form-control" id="publish_date" name="publish_date" value="{{ form_data.publish_date or page.publish_date[:16] or '' }}" required>
-                    <small class="form-text text-muted"><a href="#" onclick="setNow(); return false;">Set to now</a></small>
+                    <small class="form-text text-muted"><a href="#" data-click="setNow" data-prevent>Set to now</a></small>
                 </div>
                 <div class="mb-3">
                     <label for="author" class="form-label required">Author</label>
@@ -85,7 +85,7 @@
                     </button>
 
                     {% if page.status in ['draft', 'scheduled'] %}
-                    <button type="button" class="btn btn-outline-info" onclick="generateShareLink()">
+                    <button type="button" class="btn btn-outline-info" data-click="generateShareLink">
                         <i class="fas fa-share-alt"></i>
                         <span id="shareLinkBtnText">Generate Preview Link</span>
                     </button>
@@ -93,7 +93,7 @@
                         <label class="form-label small text-muted">Shareable Preview Link:</label>
                         <div class="input-group">
                             <input type="text" class="form-control" id="shareLink" readonly value="{{ page.share_token and (request.url_root ~ 'preview/page/' ~ page.share_token) }}" {% if not page.share_token %}style="display: none;"{% endif %}>
-                            <button class="btn btn-outline-secondary" type="button" onclick="copyShareLink()" id="copyLinkBtn" {% if not page.share_token %}style="display: none;"{% endif %}>
+                            <button class="btn btn-outline-secondary" type="button" data-click="copyShareLink" id="copyLinkBtn" {% if not page.share_token %}style="display: none;"{% endif %}>
                                 <i class="fas fa-copy"></i> Copy
                             </button>
                         </div>
@@ -112,7 +112,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
 function generateSlug() {
     const title = document.getElementById('title').value;
     const slug = title.toLowerCase().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').trim();
@@ -170,7 +170,7 @@ function copyShareLink() {
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/easymde/dist/easymde.min.js"></script>
-<script>
+<script nonce="{{ csp_nonce() }}">
     const easyMDE = new EasyMDE({ element: document.getElementById('content'), spellChecker: false });
     function refreshContentCount() {
         const counter = document.getElementById('contentCount');

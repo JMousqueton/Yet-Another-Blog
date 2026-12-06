@@ -163,7 +163,7 @@
                         <i class="fas fa-edit"></i> Edit
                     </a>
                     <button type="button" class="btn btn-sm btn-outline-danger action-btn" 
-                            onclick="deleteAuthor({{ author.id }}, '{{ author.name }}')">
+                            data-click="deleteAuthor" data-args='{{ [author.id, author.name]|tojson }}'>
                         <i class="fas fa-trash"></i> Delete
                     </button>
                 </div>
@@ -182,7 +182,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         function deleteAuthor(authorId, authorName) {
             if (confirm(`Are you sure you want to delete the author "${authorName}"? This action cannot be undone.`)) {
                 const form = document.createElement('form');

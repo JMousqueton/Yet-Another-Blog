@@ -98,7 +98,7 @@
                            id="profile_image" 
                            name="profile_image" 
                            accept="image/*"
-                           onchange="previewImage(event)">
+                           data-change="previewImage">
                     <small class="form-text text-muted">Supported formats: PNG, JPG, JPEG, GIF, WebP (Max 5MB). Image will be optimized to 400x400px</small>
                     <div id="preview" style="margin-top: 1rem;"></div>
                 </div>
@@ -295,7 +295,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-    <script>
+    <script nonce="{{ csp_nonce() }}">
         function previewImage(event) {
             const file = event.target.files[0];
             const preview = document.getElementById('preview');

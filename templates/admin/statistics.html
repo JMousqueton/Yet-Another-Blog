@@ -258,7 +258,7 @@
             <tbody>
                 {% set total_traffic = traffic_sources.values()|sum %}
                 {% for source, count in traffic_sources.items() %}
-                <tr {% if source == 'Other' and other_referrers %}class="expandable-row" style="cursor: pointer;" onclick="toggleOtherDetails()"{% endif %}>
+                <tr {% if source == 'Other' and other_referrers %}class="expandable-row" style="cursor: pointer;" data-click="toggleOtherDetails"{% endif %}>
                     <td>
                         {% if source == 'Google' %}
                             <i class="fab fa-google text-danger"></i> Google
@@ -455,7 +455,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script>
+<script nonce="{{ csp_nonce() }}">
     // Reading Patterns Chart
     const readingPatternsData = {{ reading_patterns|tojson }};
     const readingHours = Object.keys(readingPatternsData).sort();
