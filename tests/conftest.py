@@ -39,10 +39,25 @@ def pytest_sessionfinish(session, exitstatus):
         blog.scheduler.shutdown(wait=False)
 
 
+def _snapshot_settings():
+    conn = sqlite3.connect(os.environ["DATABASE_PATH"])
+    try:
+        return conn.execute("SELECT * FROM settings").fetchall()
+    finally:
+        conn.close()
+
+
+_SETTINGS_BASELINE = _snapshot_settings()
+
+
 @pytest.fixture(autouse=True)
 def clean_db():
-    """Empty content tables and seed one admin before every test."""
+    """Empty content tables, restore settings and seed one admin before every test."""
     conn = sqlite3.connect(os.environ["DATABASE_PATH"])
+    conn.execute("DELETE FROM settings")
+    if _SETTINGS_BASELINE:
+        marks = ",".join("?" * len(_SETTINGS_BASELINE[0]))
+        conn.executemany(f"INSERT INTO settings VALUES ({marks})", _SETTINGS_BASELINE)
     for table in ("comments", "posts", "pages", "contact_messages", "post_views", "authors"):
         try:
             conn.execute(f"DELETE FROM {table}")
@@ -94,3 +109,53 @@ def admin_client(client):
     resp = client.post("/admin/login", data={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
     assert resp.status_code == 302
     return client
+
+
+WRITER_EMAIL = "writer@example.com"
+WRITER_PASSWORD = "writer password 123"
+
+
+@pytest.fixture
+def make_author(db):
+    """Insert an author row and return its id."""
+    def _make(name="Writer", email=WRITER_EMAIL, password=WRITER_PASSWORD, is_admin=0):
+        cur = db.execute(
+            "INSERT INTO authors (name, email, password, is_admin) VALUES (?, ?, ?, ?)",
+            (name, email, generate_password_hash(password), is_admin),
+        )
+        db.commit()
+        return cur.lastrowid
+    return _make
+
+
+@pytest.fixture
+def author_client(app, make_author):
+    """A logged-in, non-admin author named 'Writer'."""
+    make_author()
+    client = app.test_client()
+    resp = client.post("/admin/login", data={"email": WRITER_EMAIL, "password": WRITER_PASSWORD})
+    assert resp.status_code == 302
+    return client
+
+
+@pytest.fixture
+def make_page(db):
+    def _make(title="About", slug="about", language="en", status="published",
+              content="Page body", publish_date="2020-01-01T00:00:00", author="Admin"):
+        cur = db.execute(
+            "INSERT INTO pages (title, slug, content, language, status, publish_date, author) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (title, slug, content, language, status, publish_date, author),
+        )
+        db.commit()
+        return cur.lastrowid
+    return _make
+
+
+@pytest.fixture
+def post_id(db):
+    """Look up a post id by slug."""
+    def _id(slug, language="en"):
+        row = db.execute("SELECT id FROM posts WHERE slug = ? AND language = ?", (slug, language)).fetchone()
+        return row["id"] if row else None
+    return _id

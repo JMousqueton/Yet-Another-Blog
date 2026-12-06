@@ -22,3 +22,7 @@ static/uploads/og/
 *.db-wal
 *.db-shm
 blog_backup_*.json
+
+# Test coverage output
+.coverage
+htmlcov/
