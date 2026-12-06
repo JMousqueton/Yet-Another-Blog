@@ -630,6 +630,7 @@ def page_detail(lang, slug):
     if lang not in enabled_languages:
         abort(404)
     
+    safe_lang = lang if (lang in LANGUAGES and lang in enabled_languages) else DEFAULT_LANGUAGE
     has_language_cookie = request.cookies.get('preferred_language')
     g.language = lang
     meta_description = get_setting(f'blog_description_{lang}', get_setting('blog_description_en', ''))
@@ -672,7 +673,7 @@ def page_detail(lang, slug):
                          blog_subtitle=blog_subtitle))
 
     if not has_language_cookie:
-        response.set_cookie('preferred_language', lang, max_age=365*24*60*60)
+        response.set_cookie('preferred_language', safe_lang, max_age=365*24*60*60)
     
     return response
 
