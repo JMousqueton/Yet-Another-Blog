@@ -1609,11 +1609,11 @@ def api_autosave():
         slug = data.get('slug', '').strip()
         excerpt = data.get('excerpt', '').strip()
         language = data.get('language', 'en')
-        author = data.get('author', session.get('user_name'))
-        
         db = get_db()
         current_author = session.get('user_name')
         is_admin_user = bool(session.get('is_admin'))
+        # Only admins may attribute a draft to someone else.
+        author = data.get('author', current_author) if is_admin_user else current_author
         
         # Validate minimum data
         if not title and not content:
@@ -1638,7 +1638,8 @@ def api_autosave():
                 SET title = ?, slug = ?, content = ?, excerpt = ?, language = ?, 
                     author = ?, updated_at = ?
                 WHERE id = ?
-            ''', (title, slug, content, excerpt, language, author, datetime.now().isoformat(), post_id))
+            ''', (title, slug, content, excerpt, language, author if is_admin_user else existing['author'],
+                  datetime.now().isoformat(), post_id))
             db.commit()
             
             return jsonify({'success': True, 'message': 'Draft saved', 'post_id': post_id})
@@ -1646,9 +1647,12 @@ def api_autosave():
             # Create new draft post
             # Check for existing draft with same slug
             existing = db.execute('''
-                SELECT id FROM posts WHERE slug = ? AND language = ? AND status = 'draft'
+                SELECT id, author FROM posts WHERE slug = ? AND language = ? AND status = 'draft'
             ''', (slug, language)).fetchone()
-            
+
+            if existing and not is_admin_user and existing['author'] != current_author:
+                return jsonify({'success': False, 'message': 'Slug already in use'}), 409
+
             if existing:
                 # Update existing draft
                 db.execute('''
