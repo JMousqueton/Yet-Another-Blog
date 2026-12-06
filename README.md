@@ -36,7 +36,6 @@ A modern, feature-rich multilingual blog platform with an intuitive admin interf
 - **RSS Feeds**: Per-language RSS with featured images, author tags, and lastBuildDate
 - **SEO Optimized**: Meta tags, Open Graph, Twitter Cards, canonical URLs
 - **JSON-LD Schemas**: BlogPosting, Blog, and Person structured data for rich snippets
-- **AMP Support**: Accelerated Mobile Pages for lightning-fast mobile experience
 - **Sitemap**: Automatic XML sitemap generation with language alternates
 - **Robots.txt**: Search engine configuration
 - **Page Transitions**: Smooth fade-in/out effects

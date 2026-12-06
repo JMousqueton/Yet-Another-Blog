@@ -24,7 +24,7 @@ def test_create_page_and_view_it(admin_client, client, db):
     assert page(db, "about-us")["title"] == "About us"
     public = client.get("/en/page/about-us")
     assert public.status_code == 200 and b"All about us" in public.data
-    assert client.get("/en/page/about-us/amp").status_code == 200
+    assert client.get("/en/page/about-us/amp").status_code == 301  # AMP was removed; old URLs redirect
 
 
 def test_missing_fields_create_nothing(admin_client, db):
