@@ -737,8 +737,11 @@ def contact(lang):
         session['captcha_answer'] = answer
         return prompt
 
-    # Always generate a fresh captcha for each page load
-    captcha_prompt = new_captcha()
+    # Generate a fresh captcha when the form is displayed. A POST must be checked against the
+    # captcha that was shown, so it is not regenerated until the submission has been judged.
+    captcha_prompt = None
+    if request.method != 'POST':
+        captcha_prompt = new_captcha()
 
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
@@ -747,7 +750,7 @@ def contact(lang):
         message = request.form.get('message', '').strip()
         captcha_input = request.form.get('captcha_answer', '').strip()
         promotional_check = request.form.get('promotional_check', '').strip()
-        expected = session.get('captcha_answer')
+        expected = session.pop('captcha_answer', None)  # single use
 
         # Define valid answers based on language
         valid_answers = {'en': 'YES', 'fr': 'OUI', 'de': 'JA'}
@@ -787,8 +790,9 @@ def contact(lang):
 
                 flash(success_msg, 'success')
                 return redirect(url_for('contact', lang=lang))
-            except Exception as e:
-                flash(f"{error_generic} {str(e)}", 'error')
+            except Exception:
+                app.logger.exception("Contact form error")
+                flash(error_generic, 'error')
                 captcha_prompt = new_captcha()
 
     meta_description = get_setting(f'blog_description_{lang}', get_setting('blog_description_en', ''))
