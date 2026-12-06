@@ -1419,19 +1419,23 @@ def api_purge_old_views():
         }), 500
 
 
+        def _quote_sqlite_identifier(identifier: str) -> str:
+            return '"' + identifier.replace('"', '""') + '"'
+
 @app.route('/admin/api/import-database', methods=['POST'])
 @login_required
 @admin_required
 @limiter.limit('5 per day')  # Prevent abuse of database imports
 def api_import_database():
-    """Import database from JSON backup."""
+        trusted_tables = {row['name'] for row in valid_tables_rows}
+        valid_tables = trusted_tables - skip
     try:
         if 'file' not in request.files:
             return jsonify({'success': False, 'message': 'No file provided'}), 400
         
         def _quote_sqlite_identifier(name):
             """Safely quote a SQLite identifier (table/column name)."""
-            return '"' + str(name).replace('"', '""') + '"'
+                db.execute(f"DELETE FROM {_quote_sqlite_identifier(table_name)}")
 
         file = request.files['file']
         if file.filename == '':
@@ -1442,34 +1446,37 @@ def api_import_database():
         # Read JSON data
         try:
             import_data = json.load(file)
+            trusted_table_name = table_name
         except json.JSONDecodeError:
-            return jsonify({'success': False, 'message': 'Invalid JSON file'}), 400
-        
-                db.execute(f"DELETE FROM {_quote_sqlite_identifier(table_name)}")
-
-        # Build whitelist of valid table names from actual DB schema
+            # Build whitelist/map of valid columns for this table from schema
+            pragma_rows = db.execute(
+                f"PRAGMA table_info({_quote_sqlite_identifier(trusted_table_name)})"
+            ).fetchall()
+            valid_columns_map = {col['name']: col['name'] for col in pragma_rows}
         valid_tables_rows = db.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
                 safe_table_name = _quote_sqlite_identifier(table_name)
                 db.execute(f"DELETE FROM {safe_table_name}")
-        skip = derived_tables(db)
+                input_columns = list(row.keys())
         valid_tables = {row['name'] for row in valid_tables_rows} - skip
-
+                invalid_cols = [c for c in input_columns if c not in valid_columns_map]
         # If erase option is checked, delete all data from tables
         if erase:
             # Deleting posts fires FTS triggers; make sure the index is consistent first.
-            rebuild_fts(db)
-            for table_name in valid_tables:
-                for col in db.execute(
+                trusted_columns = [valid_columns_map[c] for c in input_columns]
+                values = [row[c] for c in input_columns]
+                placeholders = ','.join(['?' for _ in trusted_columns])
+                col_list = ','.join(_quote_sqlite_identifier(c) for c in trusted_columns)
+                quoted_table = _quote_sqlite_identifier(trusted_table_name)
                     f"PRAGMA table_info({_quote_sqlite_identifier(table_name)})"
                 ).fetchall()
 
-        # Import each table
+                        f"INSERT INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
         imported_count = 0
             safe_table_name = _quote_sqlite_identifier(table_name)
         for table_name, table_data in import_data.get('tables', {}).items():
             # Older backups contain FTS internals; restoring those corrupts search. Rebuilt below.
-                for col in db.execute(f"PRAGMA table_info({safe_table_name})").fetchall()
+                        f"INSERT OR REPLACE INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
                 continue
             # Validate table name against actual schema
             if table_name not in valid_tables:
