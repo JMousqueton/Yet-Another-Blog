@@ -1444,13 +1444,20 @@ def api_import_database():
         erase = request.form.get('erase', 'false') == 'true'
         
         # Read JSON data
+        trusted_table_columns = {}
+        for safe_table_name in valid_tables:
+            trusted_table_columns[safe_table_name] = {
+                col['name']
+                for col in db.execute(f'PRAGMA table_info("{safe_table_name.replace(chr(34), chr(34) * 2)}")').fetchall()
+            }
         try:
             import_data = json.load(file)
             trusted_table_name = table_name
         except json.JSONDecodeError:
             # Build whitelist/map of valid columns for this table from schema
-            pragma_rows = db.execute(
-                f"PRAGMA table_info({_quote_sqlite_identifier(trusted_table_name)})"
+            for safe_table_name in valid_tables:
+                quoted_table = f'"{safe_table_name.replace(chr(34), chr(34) * 2)}"'
+                db.execute(f"DELETE FROM {quoted_table}")
             ).fetchall()
             valid_columns_map = {col['name']: col['name'] for col in pragma_rows}
         valid_tables_rows = db.execute(
@@ -1462,11 +1469,9 @@ def api_import_database():
                 invalid_cols = [c for c in input_columns if c not in valid_columns_map]
         # If erase option is checked, delete all data from tables
         if erase:
-            # Deleting posts fires FTS triggers; make sure the index is consistent first.
-                trusted_columns = [valid_columns_map[c] for c in input_columns]
-                values = [row[c] for c in input_columns]
-                placeholders = ','.join(['?' for _ in trusted_columns])
-                col_list = ','.join(_quote_sqlite_identifier(c) for c in trusted_columns)
+            safe_table_name = table_name
+            valid_columns = trusted_table_columns[safe_table_name]
+            quoted_table = f'"{safe_table_name.replace(chr(34), chr(34) * 2)}"'
                 quoted_table = _quote_sqlite_identifier(trusted_table_name)
                     f"PRAGMA table_info({_quote_sqlite_identifier(table_name)})"
                 ).fetchall()
@@ -1479,16 +1484,17 @@ def api_import_database():
                         f"INSERT OR REPLACE INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
                 continue
             # Validate table name against actual schema
-            if table_name not in valid_tables:
+                quoted_columns = [f'"{c.replace(chr(34), chr(34) * 2)}"' for c in columns]
+                col_list = ','.join(quoted_columns)
                 return jsonify({'success': False, 'message': f'Unknown table: {table_name}'}), 400
 
             # Build whitelist of valid columns for this table
-                col_list = ','.join(_quote_sqlite_identifier(c) for c in columns)
+                        f"INSERT INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
                 quoted_table_name = _quote_sqlite_identifier(table_name)
                 col['name']
                 for col in db.execute(f"PRAGMA table_info({table_name})").fetchall()
             }
-                        f"INSERT INTO {quoted_table_name} ({col_list}) VALUES ({placeholders})",
+                        f"INSERT OR REPLACE INTO {quoted_table} ({col_list}) VALUES ({placeholders})",
             rows = table_data.get('rows', [])
 
                 quoted_columns = [_quote_sqlite_identifier(c) for c in columns]
