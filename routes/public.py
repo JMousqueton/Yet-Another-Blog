@@ -361,7 +361,8 @@ def post_detail(lang, slug):
     
     # Set language cookie if not already set
     if not has_language_cookie:
-        response.set_cookie('preferred_language', lang, max_age=365*24*60*60)  # 1 year
+        safe_lang = lang if lang in LANGUAGES else DEFAULT_LANGUAGE
+        response.set_cookie('preferred_language', safe_lang, max_age=365*24*60*60)  # 1 year
     
     return response
 
