@@ -1375,7 +1375,7 @@ def before_request():
         request.path.startswith('/admin') or
         request.path.startswith('/api/') or
         request.path.startswith('/preview/') or
-        request.path in ['/sitemap.xml', '/robots.txt', '/rss', '/rss/']):
+        request.path in ['/sitemap.xml', '/robots.txt', '/rss', '/rss/', '/healthz']):
         return
     
     # Check if path starts with language code

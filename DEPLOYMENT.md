@@ -301,6 +301,16 @@ sudo tail -f /var/log/nginx/access.log
 sudo tail -f /var/log/nginx/error.log
 ```
 
+### Health check endpoint
+
+`GET /healthz` returns `200` with `{"status": "ok", "database": "ok", "scheduler": "running"}` when the app can
+query its database, and `503` when it cannot. It is not rate limited and is cached nowhere, so it is safe to poll
+from an uptime monitor or a load balancer. `update.sh` uses it to verify a deployment.
+
+```bash
+curl -fsS http://127.0.0.1:5001/healthz
+```
+
 ### Monitor service status
 
 ```bash
