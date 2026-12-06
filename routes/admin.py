@@ -912,7 +912,7 @@ def admin_media():
         if 'media_file' in request.files:
             file = request.files['media_file']
             if file and file.filename:
-                ext = file.filename.rsplit('.', 1)[1].lower()
+                ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
                 try:
                     filename = secure_filename(f"media_{datetime.now().timestamp()}_{file.filename}")
                     filepath = os.path.join(uploads_dir, filename)
