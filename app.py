@@ -15,6 +15,7 @@ import routes  # noqa: F401  (registers all routes)
 
 # Initialize scheduler for auto-publishing scheduled posts
 scheduler = BackgroundScheduler()
+app.extensions['scheduler'] = scheduler  # read by /healthz
 scheduler.add_job(func=update_scheduled_posts, trigger="interval", minutes=SCHEDULER_INTERVAL)
 scheduler.add_job(func=purge_old_views, trigger="interval", hours=24)  # Run daily
 # Set SCHEDULER_ENABLED=false on processes that must not run the jobs (e.g. extra web workers).

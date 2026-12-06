@@ -4,7 +4,7 @@ import re
 import time
 from datetime import datetime
 from feedgen.feed import FeedGenerator
-from flask import Response, abort, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
+from flask import Response, abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, session, url_for
 from markupsafe import escape as html_escape
 from core import (
     canonical_lang,
@@ -39,6 +39,35 @@ def root():
     """Root redirect to default language."""
     lang = request.cookies.get('preferred_language', DEFAULT_LANGUAGE)
     return redirect(url_for('index', lang=lang))
+
+
+@app.route('/healthz')
+@limiter.exempt
+def healthz():
+    """Liveness/readiness probe for monitors and deploy scripts.
+
+    Returns 200 when the app can answer a database query and 503 when it cannot.
+    It reveals nothing beyond coarse status words, and is exempt from rate limits
+    so frequent polling is never throttled.
+    """
+    try:
+        get_db().execute('SELECT 1 FROM settings LIMIT 1').fetchone()
+        database = 'ok'
+    except Exception:
+        app.logger.exception('Health check: database unavailable')
+        database = 'error'
+
+    scheduler = current_app.extensions.get('scheduler')
+    if scheduler is None:
+        job_runner = 'disabled'
+    else:
+        job_runner = 'running' if scheduler.running else 'stopped'
+
+    healthy = database == 'ok'
+    response = jsonify({'status': 'ok' if healthy else 'error', 'database': database, 'scheduler': job_runner})
+    response.status_code = 200 if healthy else 503
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @app.route('/<lang>')

@@ -224,14 +224,14 @@ health_check() {
     fi
 
     # Try to reach the application (with 10 second timeout)
-    local http_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$APP_URL" 2>/dev/null)
+    local http_code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$APP_URL/healthz" 2>/dev/null)
 
-    if [[ "$http_code" =~ ^(200|301|302|404)$ ]]; then
+    if [[ "$http_code" == "200" ]]; then
         success "Health check passed (HTTP $http_code)"
         return 0
     else
         error "Health check failed (HTTP ${http_code:-timeout})"
-        error "Application may not be responding correctly at $APP_URL"
+        error "Application may not be responding correctly at $APP_URL/healthz"
         return 1
     fi
 }
