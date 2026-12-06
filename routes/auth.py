@@ -9,9 +9,13 @@ from core import (
     _DUMMY_HASH,
     _verify_totp_no_replay,
     app,
+    clear_failed_logins,
     get_db,
+    is_locked,
     limiter,
     login_required,
+    record_failed_login,
+    start_session,
 )
 
 
@@ -33,27 +37,27 @@ def admin_login():
         stored_hash = user['password'] if user else _DUMMY_HASH
         password_ok = check_password_hash(stored_hash, password)
 
-        if user and password_ok:
-            # Check if 2FA is enabled
+        if user and is_locked(user):
+            # Same message as a wrong password so the lock state isn't a probe.
+            flash('Invalid email or password', 'error')
+        elif user and password_ok:
             if user['totp_enabled']:
                 # Store user_id temporarily for 2FA verification
+                session.clear()
                 session['pending_2fa_user_id'] = user['id']
                 session['pending_2fa_user_name'] = user['name']
                 session['pending_2fa_user_email'] = user['email']
                 session['pending_2fa_is_admin'] = bool(int(user['is_admin']))
                 return redirect(url_for('admin_2fa_verify'))
-            else:
-                # No 2FA — regenerate session to prevent session fixation
-                session.clear()
-                session['user_id'] = user['id']
-                session['user_name'] = user['name']
-                session['user_email'] = user['email']
-                session['is_admin'] = bool(int(user['is_admin']))
-                flash('Successfully logged in!', 'success')
-                return redirect(url_for('admin_dashboard'))
+            clear_failed_logins(db, user['id'])
+            start_session(user)
+            flash('Successfully logged in!', 'success')
+            return redirect(url_for('admin_dashboard'))
         else:
+            if user:
+                record_failed_login(db, user['id'])
             flash('Invalid email or password', 'error')
-    
+
     return render_template('admin/login.html')
 
 
@@ -71,26 +75,21 @@ def admin_2fa_verify():
         db = get_db()
         user = db.execute('SELECT * FROM authors WHERE id = ?', (session['pending_2fa_user_id'],)).fetchone()
         
+        if user and is_locked(user):
+            session.clear()
+            flash('Invalid session. Please log in again.', 'error')
+            return redirect(url_for('admin_login'))
         if user and user['totp_secret']:
             if _verify_totp_no_replay(db, user, code):
-                # 2FA successful — save pending data, then clear the session
-                # entirely to regenerate the session ID and prevent session fixation.
-                user_id   = session['pending_2fa_user_id']
-                user_name = session['pending_2fa_user_name']
-                user_email = session['pending_2fa_user_email']
-                is_admin  = session['pending_2fa_is_admin']
-                session.clear()
-                session['user_id']   = user_id
-                session['user_name'] = user_name
-                session['user_email'] = user_email
-                session['is_admin']  = is_admin
+                clear_failed_logins(db, user['id'])
+                start_session(user)
                 flash('Successfully logged in with 2FA!', 'success')
                 return redirect(url_for('admin_dashboard'))
-            else:
-                flash('Invalid 2FA code. Please try again.', 'error')
+            record_failed_login(db, user['id'])
+            flash('Invalid 2FA code. Please try again.', 'error')
         else:
             flash('2FA configuration error. Please contact administrator.', 'error')
-    
+
     return render_template('admin/2fa_verify.html')
 
 
