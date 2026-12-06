@@ -515,7 +515,7 @@ def get_setting(key, default=None):
         db = get_db()
         setting = db.execute('SELECT value FROM settings WHERE key = ?', (key,)).fetchone()
         return setting['value'] if setting else default
-    except Exception as e:
+    except Exception:
         return default
 
 def set_setting(key, value):
@@ -719,7 +719,6 @@ def get_top_not_helpful_posts(limit=10):
 
 def get_traffic_sources(days=30):
     """Get traffic sources for the last N days."""
-    from collections import defaultdict
     db = get_db()
     
     query = '''
@@ -733,6 +732,7 @@ def get_traffic_sources(days=30):
     results = db.execute(query, (days,)).fetchall()
     
     # Categorize referrers
+    from collections import defaultdict
     sources = defaultdict(int)
     other_details = []  # Track individual 'Other' referrers
     
@@ -777,7 +777,6 @@ def get_traffic_sources(days=30):
 
 def get_reading_patterns(days=30):
     """Get hourly distribution of views for the last N days."""
-    from collections import defaultdict
     db = get_db()
     
     query = '''
@@ -1234,7 +1233,7 @@ def update_scheduled_posts():
             FROM pages
             WHERE status = 'scheduled' AND datetime(publish_date) <= datetime('now')
         ''')
-        pages_to_publish = cursor.fetchall()
+        cursor.fetchall()
 
         cursor.execute('''
             UPDATE pages
@@ -2684,7 +2683,6 @@ def admin_dashboard():
     recent_posts = db.execute("SELECT * FROM posts ORDER BY created_at DESC LIMIT 10").fetchall()
 
     # Get future scheduled posts (publish_date > now)
-    now = datetime.now(timezone.utc).isoformat()
     future_scheduled = db.execute(
         "SELECT title, slug, language, author, publish_date FROM posts WHERE status = 'scheduled' AND datetime(publish_date) > datetime('now') ORDER BY publish_date ASC"
     ).fetchall()
@@ -4165,9 +4163,6 @@ def api_import_database():
 @login_required
 def admin_statistics():
     """Statistics dashboard for blog analytics."""
-    db = get_db()
-    is_admin_user = bool(session.get('is_admin'))
-    
     # Get summary
     summary = get_dashboard_summary()
     
