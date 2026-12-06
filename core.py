@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from functools import wraps
 from PIL import Image, ImageDraw, ImageFont
 import warnings
+from urllib.parse import urlparse
 # Reject images that decode to more than ~25 megapixels to prevent decompression-bomb DoS.
 # Also promote Pillow's "approaching limit" warning to an exception so we never decode huge images.
 Image.MAX_IMAGE_PIXELS = 25_000_000
@@ -730,28 +731,42 @@ def get_traffic_sources(days=30):
     
     for row in results:
         referrer = row['referrer'] or 'direct'
-        
-        if 'google' in referrer.lower():
+        host = None
+        if referrer != 'direct':
+            parsed = urlparse(referrer)
+            host = (parsed.hostname or '').lower()
+
+        if host and (host == 'google.com' or host.endswith('.google.com')):
             sources['Google'] += row['count']
-        elif 'bing.com' in referrer.lower():
+        elif host and (host == 'bing.com' or host.endswith('.bing.com')):
             sources['Bing'] += row['count']
-        elif 'yahoo' in referrer.lower():
+        elif host and (host == 'yahoo.com' or host.endswith('.yahoo.com')):
             sources['Yahoo'] += row['count']
-        elif 'facebook' in referrer.lower():
+        elif host and (host == 'facebook.com' or host.endswith('.facebook.com')):
             sources['Facebook'] += row['count']
-        elif 'twitter' in referrer.lower() or 'x.com' in referrer.lower() or 't.co' in referrer.lower():
+        elif host and (
+            host == 'twitter.com' or host.endswith('.twitter.com') or
+            host == 'x.com' or host.endswith('.x.com') or
+            host == 't.co' or host.endswith('.t.co')
+        ):
             sources['Twitter/X'] += row['count']
-        elif 'linkedin' in referrer.lower() or 'lnkd.in' in referrer.lower():
+        elif host and (
+            host == 'linkedin.com' or host.endswith('.linkedin.com') or
+            host == 'lnkd.in' or host.endswith('.lnkd.in')
+        ):
             sources['LinkedIn'] += row['count']
-        elif 'bsky.app' in referrer.lower():
+        elif host and (host == 'bsky.app' or host.endswith('.bsky.app')):
             sources['Bluesky'] += row['count']
-        elif 'yandex.ru' in referrer.lower() or 'yandex.com' in referrer.lower():
+        elif host and (
+            host == 'yandex.ru' or host.endswith('.yandex.ru') or
+            host == 'yandex.com' or host.endswith('.yandex.com')
+        ):
             sources['Yandex'] += row['count']
-        elif 'ecosia.org' in referrer.lower():
+        elif host and (host == 'ecosia.org' or host.endswith('.ecosia.org')):
             sources['Ecosia'] += row['count']
-        elif 'duckduckgo' in referrer.lower():
+        elif host and (host == 'duckduckgo.com' or host.endswith('.duckduckgo.com')):
             sources['DuckDuckGo'] += row['count']
-        elif 'baidu' in referrer.lower():
+        elif host and (host == 'baidu.com' or host.endswith('.baidu.com')):
             sources['Baidu'] += row['count']
         elif referrer == 'direct':
             sources['Direct'] += row['count']
