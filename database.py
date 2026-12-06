@@ -40,9 +40,19 @@ def _m001_post_views_time_spent(conn):
         conn.execute("ALTER TABLE post_views ADD COLUMN time_spent INTEGER DEFAULT 0")
 
 
+def _m002_authors_login_lockout(conn):
+    # Per-account brute-force protection (the IP rate limit alone does not stop
+    # a distributed guesser).
+    if not _has_column(conn, "authors", "failed_logins"):
+        conn.execute("ALTER TABLE authors ADD COLUMN failed_logins INTEGER DEFAULT 0")
+    if not _has_column(conn, "authors", "locked_until"):
+        conn.execute("ALTER TABLE authors ADD COLUMN locked_until INTEGER DEFAULT 0")
+
+
 # (version, description, callable(conn)). Append only.
 MIGRATIONS = [
     (1, "post_views.time_spent", _m001_post_views_time_spent),
+    (2, "authors.failed_logins / locked_until", _m002_authors_login_lockout),
 ]
 
 

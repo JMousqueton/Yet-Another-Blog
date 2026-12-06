@@ -1109,6 +1109,10 @@ def admin_new_author():
     return render_template('admin/new_author.html', form_data={})
 
 
+def _admin_count(db):
+    return db.execute('SELECT COUNT(*) FROM authors WHERE is_admin = 1').fetchone()[0]
+
+
 @app.route('/admin/authors/edit/<int:author_id>', methods=['GET', 'POST'])
 @login_required
 def admin_edit_author(author_id):
@@ -1137,6 +1141,9 @@ def admin_edit_author(author_id):
         is_admin = 1 if request.form.get('is_admin') == 'on' else 0
         if not session.get('is_admin'):
             is_admin = author['is_admin']  # Non-admins cannot elevate
+        if author['is_admin'] and not is_admin and _admin_count(db) <= 1:
+            flash('Cannot remove admin rights from the last administrator.', 'error')
+            return render_template('admin/edit_author.html', author=author, form_data=request.form)
         
         # Validation
         if not all([name, email]):
@@ -1158,6 +1165,10 @@ def admin_edit_author(author_id):
 
         # Update author
         try:
+            if name != author['name']:
+                # posts/pages reference the author by name; keep them attached.
+                db.execute('UPDATE posts SET author = ? WHERE author = ?', (name, author['name']))
+                db.execute('UPDATE pages SET author = ? WHERE author = ?', (name, author['name']))
             if password:
                 from werkzeug.security import generate_password_hash
                 hashed_password = generate_password_hash(password)
@@ -1207,6 +1218,13 @@ def admin_delete_author(author_id):
         flash('Author not found', 'error')
         return redirect(url_for('admin_authors'))
     
+    if author['id'] == session.get('user_id'):
+        flash('You cannot delete your own account.', 'error')
+        return redirect(url_for('admin_authors'))
+    if author['is_admin'] and _admin_count(db) <= 1:
+        flash('Cannot delete the last administrator.', 'error')
+        return redirect(url_for('admin_authors'))
+
     # Don't allow deleting if there are posts by this author
     posts = db.execute('SELECT COUNT(*) as count FROM posts WHERE author = ?', (author['name'],)).fetchone()
     if posts['count'] > 0:

@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, g, session, abort
+from flask import Flask, render_template, request, redirect, url_for, g, session, abort, flash
 import sqlite3
 from database import connect as connect_db, run_migrations
 from datetime import datetime, timezone
@@ -1159,6 +1159,75 @@ def get_db():
     if 'db' not in g:
         g.db = connect_db(DATABASE_PATH, sqlite3.Row)
     return g.db
+
+# --- Admin session and account-lockout policy --------------------------------
+ADMIN_IDLE_TIMEOUT_SECONDS = int(os.environ.get('ADMIN_IDLE_TIMEOUT_MINUTES', '30')) * 60
+LOGIN_MAX_FAILURES = int(os.environ.get('LOGIN_MAX_FAILURES', '5'))
+LOGIN_LOCK_SECONDS = int(os.environ.get('LOGIN_LOCK_MINUTES', '15')) * 60
+
+
+def start_session(user):
+    """Replace the session with a fresh logged-in one (prevents session fixation)."""
+    session.clear()
+    session['user_id'] = user['id']
+    session['user_name'] = user['name']
+    session['user_email'] = user['email']
+    session['is_admin'] = bool(int(user['is_admin']))
+    session['last_seen'] = int(time.time())
+
+
+def is_locked(user):
+    return bool(user and (user['locked_until'] or 0) > time.time())
+
+
+def record_failed_login(db, user_id):
+    """Count a failed password/2FA attempt; lock the account after too many."""
+    row = db.execute('SELECT failed_logins FROM authors WHERE id = ?', (user_id,)).fetchone()
+    failures = ((row['failed_logins'] if row else 0) or 0) + 1
+    locked_until = 0
+    if failures >= LOGIN_MAX_FAILURES:
+        locked_until = int(time.time()) + LOGIN_LOCK_SECONDS
+        failures = 0
+        app.logger.warning("Account %s locked for %ss after repeated failed logins",
+                           user_id, LOGIN_LOCK_SECONDS)
+    db.execute('UPDATE authors SET failed_logins = ?, locked_until = ? WHERE id = ?',
+               (failures, locked_until, user_id))
+    db.commit()
+
+
+def clear_failed_logins(db, user_id):
+    db.execute('UPDATE authors SET failed_logins = 0, locked_until = 0 WHERE id = ?', (user_id,))
+    db.commit()
+
+
+@app.before_request
+def validate_admin_session():
+    """Re-check a logged-in session against the database on every request.
+
+    Without this a cookie stays valid after the account is deleted or demoted,
+    and never expires while the browser stays open. Name, email and admin flag
+    are refreshed from the database so a demotion applies immediately.
+    """
+    if 'user_id' not in session or request.path.startswith('/static'):
+        return
+    now = int(time.time())
+    if now - session.get('last_seen', 0) > ADMIN_IDLE_TIMEOUT_SECONDS:
+        session.clear()
+        if request.path.startswith('/admin'):
+            flash('Your session expired. Please log in again.', 'error')
+            return redirect(url_for('admin_login'))
+        return
+    user = get_db().execute('SELECT * FROM authors WHERE id = ?', (session['user_id'],)).fetchone()
+    if user is None or is_locked(user):
+        session.clear()
+        if request.path.startswith('/admin'):
+            return redirect(url_for('admin_login'))
+        return
+    session['user_name'] = user['name']
+    session['user_email'] = user['email']
+    session['is_admin'] = bool(int(user['is_admin']))
+    session['last_seen'] = now
+
 
 def login_required(f):
     """Decorator to require login for admin routes."""
