@@ -224,49 +224,53 @@ sudo ufw enable
 sudo ufw status
 ```
 
-## 6. Database Backups
+## 6. Backups
 
-### Create backup script
+`scripts/backup_db.py` writes a verified snapshot of the database **and** the uploaded images/PDFs
+(`static/uploads`, `static/authors`). It uses SQLite's online backup API, so it is consistent while the blog is
+running and includes data still in the `-wal` file. A plain `cp blog.db` does not, and copying only the database
+would leave the restored blog without its images.
 
-```bash
-sudo nano /usr/local/bin/backup-blog-db.sh
-```
+Each run creates `blog-<timestamp>.db.gz` and `uploads-<timestamp>.tar.gz` (plus `blog-<timestamp>.json.gz` with
+`--json`) and keeps the newest 14 of each (`--keep`).
 
-Add the following:
-
-```bash
-#!/bin/bash
-BACKUP_DIR="/var/backups/yet-another-blog"
-DATE=$(date +%Y%m%d_%H%M%S)
-APP_DIR="/var/www/yet-another-blog"
-
-mkdir -p $BACKUP_DIR
-cd $APP_DIR
-source venv/bin/activate
-python scripts/export_db.py $BACKUP_DIR/backup_$DATE.json --database blog.db
-
-# Keep only last 30 backups
-cd $BACKUP_DIR
-ls -t | tail -n +31 | xargs -r rm
-```
-
-Make it executable:
+### Schedule it with a systemd timer
 
 ```bash
-sudo chmod +x /usr/local/bin/backup-blog-db.sh
+sudo install -d -o www-data -g www-data -m 750 /var/backups/yet-another-blog
+sudo cp /var/www/yet-another-blog/etc/yet-another-blog-backup.{service,timer} /etc/systemd/system/
+sudo nano /etc/systemd/system/yet-another-blog-backup.service   # check User and paths
+sudo systemctl daemon-reload
+sudo systemctl enable --now yet-another-blog-backup.timer
+
+# Run one now and check it
+sudo systemctl start yet-another-blog-backup.service
+sudo journalctl -u yet-another-blog-backup.service -n 5      # expect "backup ok: ..."
+systemctl list-timers yet-another-blog-backup.timer
 ```
 
-### Setup cron job for daily backups
+The timer runs daily at about 03:30 and, if the server was off then, at the next boot.
+
+### Keep a copy off the server
+
+A backup on the same disk does not survive losing the server. Add `--rsync backup@host:/srv/blog-backups/` to
+`ExecStart` in the service file (needs an SSH key for the `www-data` user), or sync `/var/backups/yet-another-blog`
+with your own tool (rclone, restic, a cloud snapshot). If the off-site copy fails the local backup is kept and the
+unit is marked failed, so `systemctl --failed` shows it.
+
+### Restore
 
 ```bash
-sudo crontab -e
+sudo systemctl stop yet-another-blog
+cd /var/www/yet-another-blog
+gunzip -c /var/backups/yet-another-blog/blog-<timestamp>.db.gz > blog.db
+rm -f blog.db-wal blog.db-shm                               # stale files from the old database
+tar -xzf /var/backups/yet-another-blog/uploads-<timestamp>.tar.gz   # restores static/uploads and static/authors
+sudo chown www-data:www-data blog.db && sudo systemctl start yet-another-blog
+curl -fsS http://127.0.0.1:5001/healthz
 ```
 
-Add this line for daily backups at 2 AM:
-
-```cron
-0 2 * * * /usr/local/bin/backup-blog-db.sh
-```
+Test a restore on another machine now and then. An untested backup is only a hope.
 
 ## 7. SSL Certificate Auto-Renewal
 

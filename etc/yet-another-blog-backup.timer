@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily backup of Yet Another Blog
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+# Run a missed backup at the next boot (e.g. the server was off at 03:30)
+Persistent=true
+
+[Install]
+WantedBy=timers.target
